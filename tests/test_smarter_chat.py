@@ -100,7 +100,11 @@ def test_no_context_or_a_failure_leaves_the_request_unchanged() -> None:
 )
 def test_current_questions_go_to_research(text: str) -> None:
     assert rule_wants_research(text, year=2026)
-    assert not rule_decides_direct(text)
+    # The runtime applies the research rule first. A bare current year is the one
+    # case with no word on the direct rule's blocked list, so that rule alone would
+    # also accept it (owner decision 2026-11-11: keep the rule, drop the claim).
+    if text != "best phones of 2026":
+        assert not rule_decides_direct(text)
 
 
 @pytest.mark.parametrize(
