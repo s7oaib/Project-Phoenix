@@ -133,7 +133,7 @@ from phoenix.models.provider import (
     ProviderHealthStatus,
 )
 from phoenix.models.registry import ModelCapabilityRegistry
-from phoenix.models.vision import VisionLoopService
+from phoenix.models.vision import VisionError, VisionLoopService
 from phoenix.persistence.database import (
     create_engine_for_settings,
     create_session_factory,
@@ -899,8 +899,21 @@ async def open_services(
 
         runtime = build_runtime()
         # PHX-135 (ADR-247): "what's on my screen" — one window, local vision.
-        vision = OllamaVisionInterpreter(config.ollama_base_url)
-        stack.push_async_callback(vision.aclose)
+        # PHX-141: the vision boundary takes a bare loopback URL only. Any other
+        # model URL leaves screen description unavailable (the quick command says
+        # so) instead of stopping the backend at startup.
+        screen: ScreenDescriber | None = None
+        try:
+            vision = OllamaVisionInterpreter(config.ollama_base_url)
+        except VisionError:
+            pass
+        else:
+            stack.push_async_callback(vision.aclose)
+            screen = ScreenDescriber(
+                ScreenshotCaptureTool(tools, policy),
+                VisionLoopService(vision),
+                lifecycle,
+            )
         missions = MissionService(
             runtime=runtime,
             store=MissionStore(session_factory),
@@ -911,11 +924,7 @@ async def open_services(
                 OpenLinkTool(tools, policy),
                 OpenAppTool(tools, policy),  # PHX-133: paths resolved here
                 EventPublisher(observer),
-                screen=ScreenDescriber(
-                    ScreenshotCaptureTool(tools, policy),
-                    VisionLoopService(vision),
-                    lifecycle,
-                ),
+                screen=screen,
                 # PHX-138 (ADR-259): captions, then the DIRECT model, think off.
                 summarizer=VideoSummarizer(
                     YouTubeTranscriptTool(tools, policy),

@@ -52,14 +52,15 @@ def _long(path: str) -> str:
     """Expand 8.3 short names (Windows) on the deepest existing ancestor."""
     if sys.platform != "win32":
         return path
-    head, tail = path, []
+    head = path
+    tail: list[str] = []
     while head and not os.path.exists(head):
         parent, name = os.path.split(head)
         if parent == head:
             break
         head, tail = parent, [name, *tail]
     buf = ctypes.create_unicode_buffer(32768)
-    if head and ctypes.windll.kernel32.GetLongPathNameW(head, buf, 32768):  # type: ignore[attr-defined]
+    if head and ctypes.windll.kernel32.GetLongPathNameW(head, buf, 32768):
         head = buf.value
     return os.path.join(head, *tail) if tail else head
 

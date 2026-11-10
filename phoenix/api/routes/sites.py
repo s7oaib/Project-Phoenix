@@ -83,7 +83,7 @@ def install(app: FastAPI) -> None:
         state = backend().workspace.state
         if state.status == WorkspaceStatus.ACTIVE and state.root:
             return FsPath(state.root)
-        return backend().settings.data_dir / "workspace"
+        return FsPath(backend().settings.data_dir) / "workspace"
 
     def image_roots() -> list[FsPath]:
         home = FsPath.home()

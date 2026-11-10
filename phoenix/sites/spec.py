@@ -133,8 +133,9 @@ def from_model(raw: Any, slug: str) -> SiteSpec:
     """
     if not isinstance(raw, dict) or not isinstance(raw.get("sections"), list):
         raise SiteError("model reply is not a site spec")
-    theme_in = raw.get("theme") if isinstance(raw.get("theme"), dict) else {}
-    theme = {
+    theme_raw = raw.get("theme")
+    theme_in: dict[str, Any] = theme_raw if isinstance(theme_raw, dict) else {}
+    theme: dict[str, Any] = {
         "primary": theme_in.get("primary"),
         "bg": theme_in.get("bg"),
         "text": theme_in.get("text"),
@@ -156,11 +157,10 @@ def from_model(raw: Any, slug: str) -> SiteSpec:
     for sec in raw["sections"]:
         if not isinstance(sec, dict) or sec.get("kind") not in KINDS:
             continue
+        raw_items = sec.get("items")
         items = [
             {"title": _clip(i.get("title"), 200), "body": _clip(i.get("body"), 600)}
-            for i in (sec.get("items") if isinstance(sec.get("items"), list) else [])[
-                :12
-            ]
+            for i in (raw_items if isinstance(raw_items, list) else [])[:12]
             if isinstance(i, dict)
         ]
         built = {
