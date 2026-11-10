@@ -67,7 +67,7 @@ def api(
 
 def wait(client: TestClient, site: str) -> dict[str, Any]:
     for _ in range(300):
-        body = client.get(f"/sites/{site}").json()
+        body: dict[str, Any] = client.get(f"/sites/{site}").json()
         if body["status"] != "building":
             return body
         time.sleep(0.02)

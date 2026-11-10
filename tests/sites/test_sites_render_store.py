@@ -2,6 +2,7 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -27,10 +28,10 @@ class Check(HTMLParser):
         self.ids: list[str] = []
         self.tags: list[str] = []
 
-    def handle_starttag(self, tag: str, attrs: list) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.tags.append(tag)
         for key, value in attrs:
-            if key == "data-section-id":
+            if key == "data-section-id" and value is not None:
                 self.ids.append(value)
         if tag not in VOID:
             self.stack.append(tag)
@@ -52,7 +53,7 @@ def make_spec(
     layout: str = "a",
     font: str = "sans",
     slug: str = "demo",
-) -> dict:
+) -> dict[str, Any]:
     items = [{"title": f"Item {n}", "body": "Body text."} for n in range(3)]
     middle = [k for k in KINDS if k not in ("hero", "footer")]
     kinds = ["hero", *middle, "footer"]

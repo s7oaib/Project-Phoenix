@@ -1,7 +1,10 @@
 """The owner's wake phrase is "Phoenix, Rise"; "Rise, Phoenix" keeps working."""
 
+from typing import cast
+
 import pytest
 
+from phoenix.voice.audio import PcmAudioFrame
 from phoenix.voice.engines import whisper as whisper_engine
 from phoenix.voice.engines.pipeline import strip_wake_phrase
 from phoenix.voice.engines.whisper import wake_phrase_score
@@ -140,7 +143,8 @@ def _run(speaking: list[bool], stop: bool) -> tuple[list[bool], int]:
 
     async def go() -> list[bool]:
         return [
-            await VoicePipeline._heard_stop(me, _Frame(), context) for _ in speaking
+            await VoicePipeline._heard_stop(me, cast(PcmAudioFrame, _Frame()), context)
+            for _ in speaking
         ]
 
     return asyncio.run(go()), wake.calls
