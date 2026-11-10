@@ -1312,7 +1312,7 @@ def test_architecture_imports_bounds_and_frozen_values() -> None:
     revisions = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
     assert (
         revisions.get_heads() == ["0010_triage_rule"]
-        and len(list(revisions.walk_revisions())) == 9
+        and len(list(revisions.walk_revisions())) == 10
     )
     for cls in (
         YouTubeCall,

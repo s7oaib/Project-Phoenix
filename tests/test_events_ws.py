@@ -124,12 +124,24 @@ class ScriptedProvider(ModelProvider):
             usage=TokenUsage(input_tokens=5, output_tokens=3),
         )
 
-    async def _no_stream(self) -> AsyncIterator[GenerationChunk]:
-        raise ModelProviderError("streaming is not scripted")
-        yield  # pragma: no cover
+    async def _stream(
+        self, request: GenerationRequest
+    ) -> AsyncIterator[GenerationChunk]:
+        # PHX-132 (ADR-229): DIRECT answers are streamed, so the script streams the
+        # same answer as ``generate``: one text chunk, then the final chunk.
+        answer = await self.generate(request)
+        common = {
+            "operation_id": request.operation_id,
+            "provider_id": self.provider_id,
+            "model_id": request.model_id,
+        }
+        yield GenerationChunk(**common, text=answer.text)
+        yield GenerationChunk(
+            **common, text="", finish_reason="stop", usage=answer.usage, is_final=True
+        )
 
     def stream(self, request: GenerationRequest) -> AsyncIterator[GenerationChunk]:
-        return self._no_stream()
+        return self._stream(request)
 
     async def cancel(self, operation_id: str) -> CancellationResult:
         return CancellationResult(
@@ -516,7 +528,7 @@ def test_valid_token_receives_mission_events_without_content(
         mission_id = client.portal.call(
             services.missions.submit, conversation, QUESTION, "direct"
         )
-        frames = [websocket.receive_text() for _ in range(5)]
+        frames = [websocket.receive_text() for _ in range(6)]
     events = [EventEnvelope.model_validate_json(frame) for frame in frames]
     assert [
         (e.event_type.value, e.payload.get("mission_status") or e.payload.get("role"))
@@ -525,12 +537,20 @@ def test_valid_token_receives_mission_events_without_content(
         ("task.state_changed", "queued"),
         ("task.state_changed", "running"),
         ("agent.started", "direct"),
+        ("agent.started", None),  # the answer delta (ADR-232)
         ("agent.completed", "direct"),
         ("task.state_changed", "completed"),
     ]
     assert {e.correlation_id for e in events} == {mission_id}
-    for frame in frames:
-        for secret in (TOKEN, USER, MODEL, "PELICAN"):
+    # PHX-132 (ADR-232, narrowing ADR-087): PHOENIX's DIRECT answer is the only
+    # text an event may carry, in exactly this shape. The prompt and the token
+    # never appear, and no other frame carries any model text.
+    assert events[3].payload == {
+        "mission_id": mission_id,
+        "answer_delta": f"PELICAN-7 {MODEL}",
+    }
+    for index, frame in enumerate(frames):
+        for secret in (TOKEN, USER) if index == 3 else (TOKEN, USER, MODEL, "PELICAN"):
             assert secret not in frame
     assert set(json.loads(frames[0])) == {
         "event_id",
@@ -747,7 +767,8 @@ def test_real_server_streams_events_and_closes_sockets_on_shutdown(
                 services.missions.submit(conversation, QUESTION, "direct")
             )
             for ws in (first, second):
-                frames = [str(ws.recv(timeout=10)) for _ in range(5)]
+                # Six frames: the DIRECT answer delta is one of them (ADR-232).
+                frames = [str(ws.recv(timeout=10)) for _ in range(6)]
                 statuses = [json.loads(f)["payload"] for f in frames]
                 assert statuses[-1] == {
                     "scope": "mission",
@@ -755,7 +776,9 @@ def test_real_server_streams_events_and_closes_sockets_on_shutdown(
                 }
                 assert {json.loads(f)["correlation_id"] for f in frames} == {mission_id}
                 for frame in frames:
-                    for secret in (TOKEN, USER, MODEL, "PELICAN"):
+                    delta = "answer_delta" in json.loads(frame)["payload"]
+                    secrets = (TOKEN, USER) if delta else (TOKEN, USER, MODEL, "PELICAN")
+                    for secret in secrets:
                         assert secret not in frame
             second.close()
             call(until(lambda: services.event_stream.connection_count == 1))

@@ -74,6 +74,10 @@ MODELS = ("qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b", "qwen2.5-coder:7b")
 PASS = '{"checks":[{"criterion":"Correct","passed":true,"evidence_summary":"Fine."}]}'
 SENTINEL = "TRIAGE-REQUEST-SENTINEL-4417"
 REQUEST_ID = "6f1d2c3b-4a5e-4f60-9a7b-8c9d0e1f2a3b"
+# PHX-131 (ADR-225): the pre-triage rule sends clearly simple requests DIRECT with
+# no model call. These tests cover model triage, so their request is one the rule
+# leaves to the model ("compare" is on its blocked list).
+TRIAGED_TEXT = "Compare water's boiling point with ethanol's."
 Reply = str | Exception | Callable[[GenerationRequest], str]
 
 
@@ -196,7 +200,7 @@ def mission(
     provider: ScriptedProvider,
     path: OrchestrationPath | None = None,
     *,
-    text: str = "What is water's boiling point?",
+    text: str = TRIAGED_TEXT,
     sink: Sink | None = None,
     **options: Any,
 ) -> MissionResult:
@@ -252,7 +256,7 @@ def test_triage_decides_direct() -> None:
     messages = provider.requests[0].messages
     assert [message.text for message in messages] == [
         prompts.TRIAGE_SYSTEM,
-        "What is water's boiling point?",
+        TRIAGED_TEXT,
     ]
     events = triage_events(sink)
     assert [kind for kind, _ in events] == [
@@ -416,7 +420,7 @@ def test_cancellation_during_triage_is_not_a_fallback() -> None:
     async def exercise() -> MissionResult:
         runtime = build(provider, events=sink)
         task = asyncio.create_task(
-            runtime.run(PhoenixRequest(request_id=REQUEST_ID, text="Hi."))
+            runtime.run(PhoenixRequest(request_id=REQUEST_ID, text=TRIAGED_TEXT))
         )
         await provider.entered.wait()
         await runtime.cancel(REQUEST_ID)
@@ -645,7 +649,7 @@ def test_service_records_triage_and_client_decisions(engine: Engine) -> None:
         provider.hang.clear()
         await missions.cancel(triaged)
         cancelled = await settled(missions, triaged)
-        decided = await settled(missions, await missions.submit(conversation, "Again."))
+        decided = await settled(missions, await missions.submit(conversation, TRIAGED_TEXT))
         client = await settled(
             missions, await missions.submit(conversation, "Hi.", "direct")
         )
@@ -681,7 +685,7 @@ def test_run_again_reuses_the_decision_or_triages_an_undecided_mission(
         provider.hang.add("planner")  # stopped after triage decided
         decided = await missions.submit(conversation, "Plan it.")
         await asyncio.wait_for(_until(lambda: "planner" in provider.roles()), 10)
-        undecided = await missions.submit(conversation, "Queued.")
+        undecided = await missions.submit(conversation, TRIAGED_TEXT)
         await missions.stop()
         return decided, undecided
 

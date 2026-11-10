@@ -79,6 +79,7 @@ from phoenix.tools.open_app import open_app_tool_definitions
 from phoenix.tools.open_link import open_link_tool_definitions
 from phoenix.tools.web_research import web_research_tool_definitions
 from phoenix.tools.youtube import youtube_tool_definitions
+from phoenix.tools.youtube_transcript import youtube_transcript_tool_definitions
 
 HEAD = "0010_triage_rule"
 ROOT = Path(__file__).resolve().parents[1]
@@ -272,6 +273,7 @@ def test_lifespan_builds_services_once_and_closes_them(settings: AppSettings) ->
             *control_tool_definitions(),
             *open_link_tool_definitions(),  # PHX-130
             *open_app_tool_definitions(),  # PHX-133
+            *youtube_transcript_tool_definitions(),  # PHX-138
         )
         assert services.runtime._research is None
         # No workspace yet: capability steps offer media only, not documents.

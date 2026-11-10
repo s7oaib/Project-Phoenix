@@ -156,7 +156,7 @@ def test_screen_grants_are_one_window_for_this_session() -> None:
         {"actor_id": "control"},
     ):
         with pytest.raises(ValueError):
-            quick_grants([_grant(resource, **bad)])
+            quick_grants([_grant(**{"resource": resource, **bad})])
 
 
 def test_screen_answer_is_plain_and_bounded() -> None:
