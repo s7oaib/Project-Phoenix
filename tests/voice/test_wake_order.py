@@ -28,7 +28,13 @@ def test_both_orders_wake(heard: str) -> None:
 
 @pytest.mark.parametrize(
     "heard",
-    ["Phoenix.", "phoenix", "Hey Phoenix", "Phoenix, open YouTube", "Phenix, what time is it?"],
+    [
+        "Phoenix.",
+        "phoenix",
+        "Hey Phoenix",
+        "Phoenix, open YouTube",
+        "Phenix, what time is it?",
+    ],
 )
 def test_just_phoenix_wakes(heard: str) -> None:
     assert wake_phrase_score(heard) >= THRESHOLD
@@ -36,7 +42,12 @@ def test_just_phoenix_wakes(heard: str) -> None:
 
 @pytest.mark.parametrize(
     "heard",
-    ["The weather today is fine and the phoenix rose", "I love my city", "Hello there", ""],
+    [
+        "The weather today is fine and the phoenix rose",
+        "I love my city",
+        "Hello there",
+        "",
+    ],
 )
 def test_phoenix_deep_in_a_sentence_or_absent_does_not_wake(heard: str) -> None:
     assert wake_phrase_score(heard) < THRESHOLD
@@ -69,7 +80,17 @@ from phoenix.voice.engines.whisper import stop_phrase_score  # noqa: E402
 
 @pytest.mark.parametrize(
     "heard",
-    ["Stop.", "stop", "Stop it", "cancel", "Stop, Phoenix.", "stop phoenix", "Phoenix, stop", "Phenix, cancel", "enough"],
+    [
+        "Stop.",
+        "stop",
+        "Stop it",
+        "cancel",
+        "Stop, Phoenix.",
+        "stop phoenix",
+        "Phoenix, stop",
+        "Phenix, cancel",
+        "enough",
+    ],
 )
 def test_stop_phrases_match(heard: str) -> None:
     assert stop_phrase_score(heard) >= THRESHOLD
@@ -77,7 +98,15 @@ def test_stop_phrases_match(heard: str) -> None:
 
 @pytest.mark.parametrize(
     "heard",
-    ["Phoenix is a city", "stop the music", "Please stop the music now", "Phoenix, open YouTube", "Rise, Phoenix", "what time is it", ""],
+    [
+        "Phoenix is a city",
+        "stop the music",
+        "Please stop the music now",
+        "Phoenix, open YouTube",
+        "Rise, Phoenix",
+        "what time is it",
+        "",
+    ],
 )
 def test_other_speech_is_not_a_stop(heard: str) -> None:
     assert stop_phrase_score(heard) < THRESHOLD
@@ -100,7 +129,9 @@ def _listener(speaking: list[bool], stop: bool):  # type: ignore[no-untyped-def]
         wake.calls += 1
 
     wake.detect = detect
-    return SimpleNamespace(_classify=classify, _vad=None, _c=SimpleNamespace(wake=wake)), wake
+    return SimpleNamespace(
+        _classify=classify, _vad=None, _c=SimpleNamespace(wake=wake)
+    ), wake
 
 
 def _run(speaking: list[bool], stop: bool) -> tuple[list[bool], int]:
@@ -108,7 +139,9 @@ def _run(speaking: list[bool], stop: bool) -> tuple[list[bool], int]:
     context = _TurnContext()
 
     async def go() -> list[bool]:
-        return [await VoicePipeline._heard_stop(me, _Frame(), context) for _ in speaking]
+        return [
+            await VoicePipeline._heard_stop(me, _Frame(), context) for _ in speaking
+        ]
 
     return asyncio.run(go()), wake.calls
 

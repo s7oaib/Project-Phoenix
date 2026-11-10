@@ -65,10 +65,16 @@ def _running(image: str) -> bool:
 
 def launch(dry_run: bool) -> str:
     started = []
-    if not _running("ollama.exe") and not _running("ollama app.exe") and OLLAMA.exists():
+    if (
+        not _running("ollama.exe")
+        and not _running("ollama app.exe")
+        and OLLAMA.exists()
+    ):
         started.append("ollama")
         if not dry_run:
-            subprocess.Popen([str(OLLAMA)], creationflags=0x00000008)  # DETACHED_PROCESS
+            subprocess.Popen(
+                [str(OLLAMA)], creationflags=0x00000008
+            )  # DETACHED_PROCESS
     if not _running("phoenix-desktop.exe"):
         started.append("phoenix")
         if not dry_run:
@@ -116,7 +122,9 @@ def transcribe(model, samples: np.ndarray) -> str:
 def load_model():
     from faster_whisper import WhisperModel
 
-    return WhisperModel(str(MODEL_DIR), device="cpu", compute_type="int8", local_files_only=True)
+    return WhisperModel(
+        str(MODEL_DIR), device="cpu", compute_type="int8", local_files_only=True
+    )
 
 
 def selftest(path: str) -> int:
@@ -163,13 +171,18 @@ def listen(dry_run: bool) -> int:
             ended = quiet >= END_SILENCE_BLOCKS or len(voiced) >= MAX_BLOCKS
             if voiced and ended:
                 clip, voiced, quiet = voiced, [], 0
-                if len(clip) >= MIN_BLOCKS and time.time() - last_launch > COOLDOWN_SECONDS:
+                if (
+                    len(clip) >= MIN_BLOCKS
+                    and time.time() - last_launch > COOLDOWN_SECONDS
+                ):
                     text = transcribe(model, np.concatenate(clip))
                     if is_wake(text):
                         last_launch = time.time()
                         log(f"wake heard -> {launch(dry_run)}")
                         if not dry_run:  # take over the screen, open or closed before
-                            threading.Thread(target=show_fullscreen, daemon=True).start()
+                            threading.Thread(
+                                target=show_fullscreen, daemon=True
+                            ).start()
 
 
 def main() -> int:

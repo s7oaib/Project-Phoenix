@@ -1565,7 +1565,8 @@ def test_spoken_request_runs_as_a_chat_mission_and_the_answer_is_spoken(
         (mission,) = missions
         assert status["mission_id"] == mission["mission_id"]
         assert status["conversation_id"] == mission["conversation_id"]
-        # PHX-131 (ADR-225): PHOENIX decided, here by its pre-triage rule; never the client.
+        # PHX-131 (ADR-225): PHOENIX decided, here by its pre-triage rule;
+        # never the client.
         assert mission["triage_outcome"] == "rule"
         detail = client.get(f"/missions/{mission['mission_id']}").json()
         assert detail["request_text"] == f"what is two plus two? {SENTINEL}"

@@ -777,7 +777,9 @@ def test_real_server_streams_events_and_closes_sockets_on_shutdown(
                 assert {json.loads(f)["correlation_id"] for f in frames} == {mission_id}
                 for frame in frames:
                     delta = "answer_delta" in json.loads(frame)["payload"]
-                    secrets = (TOKEN, USER) if delta else (TOKEN, USER, MODEL, "PELICAN")
+                    secrets = (
+                        (TOKEN, USER) if delta else (TOKEN, USER, MODEL, "PELICAN")
+                    )
                     for secret in secrets:
                         assert secret not in frame
             second.close()

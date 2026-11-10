@@ -126,8 +126,10 @@ async def approve(
     # ADR-306: with trust ON, the user's P4 approval covers the rest of the task.
     task_id = record.request.task_id
     covered = False
-    if TRUST.enabled and task_id and not never_auto(
-        record.request.tool_id, record.request.action
+    if (
+        TRUST.enabled
+        and task_id
+        and not never_auto(record.request.tool_id, record.request.action)
     ):
         tool = services.tool_registry.get(record.request.tool_id)
         if tool is not None and tool.risk_level == ToolRiskLevel.P4:

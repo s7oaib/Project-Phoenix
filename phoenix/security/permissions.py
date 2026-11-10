@@ -382,7 +382,9 @@ def _matches(
     }[grant.duration]
 
 
-def _trust_grant(request: PermissionRequest, risk: ToolRiskLevel) -> PermissionGrant | None:
+def _trust_grant(
+    request: PermissionRequest, risk: ToolRiskLevel
+) -> PermissionGrant | None:
     """The user-created trust-mode grant for this request (P3 needs task/session)."""
     if request.task_id is not None:
         duration, ids = GrantDuration.TASK, {"task_id": request.task_id}

@@ -79,7 +79,9 @@ async def handle_command(
             return _pass()  # "trust mode" alone changes nothing
         TRUST.set(on)
         return CommandOutcome(
-            "site", None, "Trust mode on. I won't ask again, boss." if on else "Trust mode off."
+            "site",
+            None,
+            "Trust mode on. I won't ask again, boss." if on else "Trust mode off.",
         )
     if service is None or not text:
         return _pass()

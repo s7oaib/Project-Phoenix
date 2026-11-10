@@ -649,7 +649,9 @@ def test_service_records_triage_and_client_decisions(engine: Engine) -> None:
         provider.hang.clear()
         await missions.cancel(triaged)
         cancelled = await settled(missions, triaged)
-        decided = await settled(missions, await missions.submit(conversation, TRIAGED_TEXT))
+        decided = await settled(
+            missions, await missions.submit(conversation, TRIAGED_TEXT)
+        )
         client = await settled(
             missions, await missions.submit(conversation, "Hi.", "direct")
         )

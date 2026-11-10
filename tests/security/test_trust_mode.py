@@ -54,7 +54,9 @@ ENGINE = PermissionEngine(
 )
 
 
-def req(tool="t.p1", resource="https://example.com", task="task1", rid="r1", action="act"):
+def req(
+    tool="t.p1", resource="https://example.com", task="task1", rid="r1", action="act"
+):
     return PermissionRequest(
         request_id=rid,
         actor_id="a",
@@ -121,7 +123,10 @@ def test_p4_once_per_task():
     assert status(req("t.p4")) == PermissionStatus.APPROVAL_REQUIRED
     TRUST.approve_task("task1", "trust-approval-1")
     d = ENGINE.evaluate(req("t.p4", rid="r2"))
-    assert d.status == PermissionStatus.ALLOWED and d.user_decision_id == "trust-approval-1"
+    assert (
+        d.status == PermissionStatus.ALLOWED
+        and d.user_decision_id == "trust-approval-1"
+    )
     assert status(req("t.p4", task="task2")) == PermissionStatus.APPROVAL_REQUIRED
 
 
@@ -135,9 +140,15 @@ def test_payments_and_send_never_auto():
     TRUST.set(True)
     TRUST.approve_task("task1", "x")
     assert status(req("pay.p4")) == PermissionStatus.APPROVAL_REQUIRED
-    assert status(req("t.p4", action="send_email")) == PermissionStatus.APPROVAL_REQUIRED
-    assert status(req("t.p1", action="send_message")) == PermissionStatus.APPROVAL_REQUIRED
-    assert never_auto("browser.click", "purchase") and not never_auto("t.p4", "delete_file")
+    assert (
+        status(req("t.p4", action="send_email")) == PermissionStatus.APPROVAL_REQUIRED
+    )
+    assert (
+        status(req("t.p1", action="send_message")) == PermissionStatus.APPROVAL_REQUIRED
+    )
+    assert never_auto("browser.click", "purchase") and not never_auto(
+        "t.p4", "delete_file"
+    )
 
 
 def test_minted_grant_dies_with_kill_switch():
@@ -187,7 +198,9 @@ def test_allowed_and_denied_paths(home, tmp_path):
     ]
     for p in bad:
         assert not TRUST.path_allowed(str(p)), p
-        assert status(req("t.p3", resource=str(p))) == PermissionStatus.APPROVAL_REQUIRED
+        assert (
+            status(req("t.p3", resource=str(p))) == PermissionStatus.APPROVAL_REQUIRED
+        )
 
 
 def test_hardening_case_dotdot_unc_ads(home):
@@ -234,7 +247,10 @@ def test_short_name_cannot_hide_denied_dir(home):
 
 def test_non_path_resources_unaffected():
     TRUST.set(True)
-    assert status(req("t.p1", resource="https://evil.example/a?b=c")) == PermissionStatus.ALLOWED
+    assert (
+        status(req("t.p1", resource="https://evil.example/a?b=c"))
+        == PermissionStatus.ALLOWED
+    )
     assert status(req("t.p1", resource="spotify:track:1")) == PermissionStatus.ALLOWED
 
 

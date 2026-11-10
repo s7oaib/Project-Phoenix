@@ -1,4 +1,7 @@
-"""The build is divided across the roster: AIZEN plans, ROBIN polishes, LEVI checks, FRANKY builds."""
+"""The build is divided across the roster.
+
+AIZEN plans, ROBIN polishes, LEVI checks, FRANKY builds.
+"""
 
 import asyncio
 from pathlib import Path

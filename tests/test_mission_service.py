@@ -115,6 +115,7 @@ def current_message(request: GenerationRequest) -> str:
     text (the context itself is covered in tests/test_smarter_chat.py)."""
     return request.messages[1].text.rsplit("Current message:\n", 1)[-1]
 
+
 class ScriptedProvider(ModelProvider):
     """Answers by role; an optional gate holds every generation until set."""
 

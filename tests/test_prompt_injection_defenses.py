@@ -1879,9 +1879,7 @@ PHX_120_PATHS = ("phoenix/api/routes/setup.py",)
 # mission_events.py to its own pin (below). PHX-130 moved missions.py, the
 # missions, permissions and schemas routes and server.py to its own pin.
 PHX_TRAIN_COMMIT = "65b3d935d51b241fa9c7d1e6eefaf321184b3460"
-PHX_TRAIN_PATHS = (
-    "phoenix/api/capabilities.py",
-)
+PHX_TRAIN_PATHS = ("phoenix/api/capabilities.py",)
 # PHX-121 (ADR-166) intentionally changed prompts.py (phoenix-prompts-v6 adds
 # the combined planner; every v5 constant unchanged) and runtime.py (planner
 # choice per mission), and added combined_planning.py; prompts.py left the
@@ -2060,7 +2058,9 @@ PHX_REVIEW_PATHS: tuple[str, ...] = ()  # runtime.py moved to PHX-140
 # commit.
 PHX_135_COMMIT = "1db015a76d95e2ed40430ce3b7117af5e50fca26"
 PHX_135_PATHS = (  # api/missions.py moved to the PHX-135/136 merge pin
-)  # voice.py moved to the expo voice pin, routes/permissions.py to the Trust pin; mission_events.py and server.py moved to the PHX-138 pin
+)
+# voice.py moved to the expo voice pin, routes/permissions.py to the Trust pin;
+# mission_events.py and server.py moved to the PHX-138 pin.
 # api/missions.py carries both PHX-135 and PHX-136; pinned at the merge
 # resolution commit.
 PHX_135_136_COMMIT = "974c91422f1e5a0deefcb5d7ff877e9433eeb6ab"
@@ -2096,7 +2096,9 @@ PHX_LICENSE_PATHS = ("apps/desktop/package.json",)
 # 2026-11-05 expo build, voice (ADR-315 to ADR-319): launcher.py starts the
 # model pre-warm; pinned at the local merge of that work.
 PHX_EXPO_VOICE_COMMIT = "476815b2965d29aa3520e58292458b117a2babd2"
-PHX_EXPO_VOICE_PATHS = ("phoenix/api/launcher.py",)  # voice.py moved to the integration pin
+PHX_EXPO_VOICE_PATHS = (
+    "phoenix/api/launcher.py",
+)  # voice.py moved to the integration pin
 # 2026-11-05 expo build, integration: the four verification steps also accept
 # Trust-mode grants, and the voice service reads website status; pinned at the
 # integration commit.
@@ -2123,9 +2125,9 @@ PHX_SITES_COMMIT = "74aef06ac357e1c7e0569763ebdb6fbd86814815"
 PHX_SITES_PATHS = ("phoenix/api/routes/__init__.py",)
 
 
-# PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes and
-# the slug path segment); it left the PHX-123 block and stays pinned at that commit (merge
-# with a merge commit so this commit stays reachable).
+# PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
+# and the slug path segment); it left the PHX-123 block and stays pinned at that commit
+# (merge with a merge commit so this commit stays reachable).
 PHX_UI_COMMIT = "6d427fd20cb01bb664e3b604eb05a11d2bf623e7"
 PHX_UI_PATHS = ("apps/desktop/src-tauri/src/proxy.rs",)
 
