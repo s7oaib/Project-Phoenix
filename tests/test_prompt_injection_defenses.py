@@ -2011,11 +2011,7 @@ PHX_129_PATHS = (  # proxy.rs moved to the PHX UI pin
 # left the PHX-048 pin and routes/permissions.py the train pin. All three stay
 # pinned, at the Trust implementation commit.
 PHX_TRUST_COMMIT = "8d1fb07d49601d1a4c79340c7967af510015061f"
-PHX_TRUST_PATHS = (
-    "phoenix/security/permissions.py",
-    "phoenix/tools/filesystem.py",
-    "phoenix/api/routes/permissions.py",
-)
+PHX_TRUST_PATHS = ("phoenix/tools/filesystem.py",)
 # PHX-131 (ADR-225 to ADR-227) intentionally changed triage.py (the pre-triage
 # rule, TriageOutcome.RULE), runtime.py (applying it), persistence/missions.py
 # and schemas.py (the "rule" outcome), the desktop adapter and mission line,
@@ -2110,9 +2106,7 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
     "phoenix/api/routes/sites.py",
-    "phoenix/sites/service.py",
     "apps/desktop/src/adapters/sites.ts",
-    "phoenix/sites/command.py",
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
     "phoenix/agents/research_steps.py",
@@ -2123,6 +2117,19 @@ PHX_EXPO_INTEGRATION_PATHS = (
 # in routes/__init__.py; it left the train block and is pinned at that commit.
 PHX_SITES_COMMIT = "74aef06ac357e1c7e0569763ebdb6fbd86814815"
 PHX_SITES_PATHS = ("phoenix/api/routes/__init__.py",)
+# PHX-141 reformatted six source files with ruff format (layout only, no behaviour
+# change): security/permissions.py and routes/permissions.py left the Trust pin,
+# sites/service.py and sites/command.py the expo integration pin; security/trust.py
+# and sites/review.py had no pin. All six are pinned at the formatting commit.
+PHX_141_FORMAT_COMMIT = "40dd772ec6932425ba706d06b6b6f020950720a9"
+PHX_141_FORMAT_PATHS = (
+    "phoenix/security/permissions.py",
+    "phoenix/api/routes/permissions.py",
+    "phoenix/sites/service.py",
+    "phoenix/sites/command.py",
+    "phoenix/security/trust.py",
+    "phoenix/sites/review.py",
+)
 
 
 # PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
@@ -2194,6 +2201,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_EXPO_VOICE_PATHS
         and path not in PHX_EXPO_INTEGRATION_PATHS
         and path not in PHX_SITES_PATHS
+        and path not in PHX_141_FORMAT_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2250,6 +2258,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         (PHX_EXPO_INTEGRATION_COMMIT, path) for path in PHX_EXPO_INTEGRATION_PATHS
     ]
     baselines += [(PHX_SITES_COMMIT, path) for path in PHX_SITES_PATHS]
+    baselines += [(PHX_141_FORMAT_COMMIT, path) for path in PHX_141_FORMAT_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path
