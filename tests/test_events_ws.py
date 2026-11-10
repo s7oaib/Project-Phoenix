@@ -130,14 +130,20 @@ class ScriptedProvider(ModelProvider):
         # PHX-132 (ADR-229): DIRECT answers are streamed, so the script streams the
         # same answer as ``generate``: one text chunk, then the final chunk.
         answer = await self.generate(request)
-        common = {
-            "operation_id": request.operation_id,
-            "provider_id": self.provider_id,
-            "model_id": request.model_id,
-        }
-        yield GenerationChunk(**common, text=answer.text)
         yield GenerationChunk(
-            **common, text="", finish_reason="stop", usage=answer.usage, is_final=True
+            operation_id=request.operation_id,
+            provider_id=self.provider_id,
+            model_id=request.model_id,
+            text=answer.text,
+        )
+        yield GenerationChunk(
+            operation_id=request.operation_id,
+            provider_id=self.provider_id,
+            model_id=request.model_id,
+            text="",
+            finish_reason="stop",
+            usage=answer.usage,
+            is_final=True,
         )
 
     def stream(self, request: GenerationRequest) -> AsyncIterator[GenerationChunk]:

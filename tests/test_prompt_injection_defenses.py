@@ -2053,8 +2053,8 @@ PHX_REVIEW_PATHS: tuple[str, ...] = ()  # runtime.py moved to PHX-140
 # each left its earlier pin and stays pinned, at the PHX-135 implementation
 # commit.
 PHX_135_COMMIT = "1db015a76d95e2ed40430ce3b7117af5e50fca26"
-PHX_135_PATHS = (  # api/missions.py moved to the PHX-135/136 merge pin
-)
+# api/missions.py moved to the PHX-135/136 merge pin.
+PHX_135_PATHS: tuple[str, ...] = ()
 # voice.py moved to the expo voice pin, routes/permissions.py to the Trust pin;
 # mission_events.py and server.py moved to the PHX-138 pin.
 # api/missions.py carries both PHX-135 and PHX-136; pinned at the merge

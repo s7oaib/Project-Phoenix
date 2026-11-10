@@ -149,14 +149,15 @@ def _grant(resource: str, **changes: object) -> PermissionGrant:
 def test_screen_grants_are_one_window_for_this_session() -> None:
     resource = _capture_tool().describe(_call()).resource
     assert quick_grants([_grant(resource)])
+    with pytest.raises(ValueError):  # another resource
+        quick_grants([_grant("C:/anything")])
     for bad in (
         {"duration": GrantDuration.PERSISTENT, "session_id": None},
         {"reason": "other"},
-        {"resource": "C:/anything"},
         {"actor_id": "control"},
     ):
         with pytest.raises(ValueError):
-            quick_grants([_grant(**{"resource": resource, **bad})])
+            quick_grants([_grant(resource, **bad)])
 
 
 def test_screen_answer_is_plain_and_bounded() -> None:
