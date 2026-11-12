@@ -2083,9 +2083,10 @@ PHX_140_PATHS = (
 # PHX-139 (ADR-261 to ADR-263): server.py moved to the PHX-139/140 merge pin.
 PHX_139_COMMIT = "875537b36d68c6570350cf7608a75c0a662b791a"
 PHX_139_PATHS: tuple[str, ...] = ()
-# server.py carries PHX-139 and PHX-140; pinned at the local merge resolution.
+# server.py carried PHX-139 and PHX-140 at the local merge resolution; it moved
+# to the PHX-141 fix pin.
 PHX_139_140_COMMIT = "0588b6223af086f6aaed24a6be96fc51c326c9fb"
-PHX_139_140_PATHS = ("phoenix/api/server.py",)
+PHX_139_140_PATHS: tuple[str, ...] = ()
 # 2026-11-06 license PR: package.json gains its "license" field; pinned there.
 PHX_LICENSE_COMMIT = "c32950e58c41491890788c7c1deac70730e8d0e1"
 PHX_LICENSE_PATHS = ("apps/desktop/package.json",)
@@ -2105,7 +2106,6 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/pipeline.py",
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
-    "phoenix/api/routes/sites.py",
     "apps/desktop/src/adapters/sites.ts",
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
@@ -2117,18 +2117,31 @@ PHX_EXPO_INTEGRATION_PATHS = (
 # in routes/__init__.py; it left the train block and is pinned at that commit.
 PHX_SITES_COMMIT = "74aef06ac357e1c7e0569763ebdb6fbd86814815"
 PHX_SITES_PATHS = ("phoenix/api/routes/__init__.py",)
-# PHX-141 reformatted six source files with ruff format (layout only, no behaviour
-# change): security/permissions.py and routes/permissions.py left the Trust pin,
-# sites/service.py and sites/command.py the expo integration pin; security/trust.py
-# and sites/review.py had no pin. All six are pinned at the formatting commit.
+# PHX-141 reformatted source files with ruff format (layout only, no behaviour
+# change): routes/permissions.py left the Trust pin, sites/service.py and
+# sites/command.py the expo integration pin; sites/review.py had no pin. They
+# are pinned at the formatting commit.
 PHX_141_FORMAT_COMMIT = "40dd772ec6932425ba706d06b6b6f020950720a9"
 PHX_141_FORMAT_PATHS = (
-    "phoenix/security/permissions.py",
     "phoenix/api/routes/permissions.py",
     "phoenix/sites/service.py",
     "phoenix/sites/command.py",
-    "phoenix/security/trust.py",
     "phoenix/sites/review.py",
+)
+# PHX-141 fix commit: server.py builds screen vision fail-soft (a model URL the
+# vision boundary refuses no longer stops the backend), and five files gain
+# typing-only fixes so mypy passes. server.py left the PHX-139/140 pin,
+# routes/sites.py the expo integration pin, security/permissions.py and
+# security/trust.py the formatting pin; sites/editor.py and sites/spec.py had no
+# pin. All six are pinned at the fix commit.
+PHX_141_FIX_COMMIT = "65142c5900e5611f2078a7326cbac074f19fc1e0"
+PHX_141_FIX_PATHS = (
+    "phoenix/api/server.py",
+    "phoenix/api/routes/sites.py",
+    "phoenix/security/permissions.py",
+    "phoenix/security/trust.py",
+    "phoenix/sites/editor.py",
+    "phoenix/sites/spec.py",
 )
 
 
@@ -2202,6 +2215,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_EXPO_INTEGRATION_PATHS
         and path not in PHX_SITES_PATHS
         and path not in PHX_141_FORMAT_PATHS
+        and path not in PHX_141_FIX_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2259,6 +2273,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     ]
     baselines += [(PHX_SITES_COMMIT, path) for path in PHX_SITES_PATHS]
     baselines += [(PHX_141_FORMAT_COMMIT, path) for path in PHX_141_FORMAT_PATHS]
+    baselines += [(PHX_141_FIX_COMMIT, path) for path in PHX_141_FIX_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path
