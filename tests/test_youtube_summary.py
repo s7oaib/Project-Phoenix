@@ -216,6 +216,8 @@ def test_fetch_failure_is_tool_failure() -> None:
     action, resource, reason = QUICK_SCOPES[YOUTUBE_TRANSCRIPT_TOOL_ID]
     from phoenix.security.permissions import PermissionRequest
 
+    # Issued before the request: the engine refuses a grant issued after it.
+    grant = _grant()
     request = PermissionRequest(
         request_id="r1",
         actor_id=QUICK_ACTOR_ID,
@@ -225,5 +227,5 @@ def test_fetch_failure_is_tool_failure() -> None:
         reason=reason,
         requested_at=datetime.now(UTC),
     )
-    result = tool.read(lambda: WATCH, request, (_grant(),))
+    result = tool.read(lambda: WATCH, request, (grant,))
     assert result.status == ToolResultStatus.FAILURE and result.attempted
