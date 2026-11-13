@@ -2134,7 +2134,7 @@ PHX_141_FORMAT_PATHS = (
 # routes/sites.py the expo integration pin, security/permissions.py and
 # security/trust.py the formatting pin; sites/editor.py and sites/spec.py had no
 # pin. All six are pinned at the fix commit.
-PHX_141_FIX_COMMIT = "65142c5900e5611f2078a7326cbac074f19fc1e0"
+PHX_141_FIX_COMMIT = "e1c31538d20c773c2e1cb2ab6a6054cf71848b15"
 PHX_141_FIX_PATHS = (
     "phoenix/api/server.py",
     "phoenix/api/routes/sites.py",
