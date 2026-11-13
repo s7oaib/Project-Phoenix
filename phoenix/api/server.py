@@ -47,6 +47,7 @@ the screenshot/vision and terminal control tools are not wired here.
 
 import asyncio
 import contextlib
+import logging
 import os
 import sys
 import time
@@ -905,8 +906,9 @@ async def open_services(
         screen: ScreenDescriber | None = None
         try:
             vision = OllamaVisionInterpreter(config.ollama_base_url)
-        except VisionError:
-            pass
+        except VisionError as error:
+            # The error names its code only, never the URL.
+            logging.getLogger(__name__).warning("Screen description is off: %s", error)
         else:
             stack.push_async_callback(vision.aclose)
             screen = ScreenDescriber(
