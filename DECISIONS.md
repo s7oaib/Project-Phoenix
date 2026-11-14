@@ -7912,3 +7912,24 @@ enabled (the default, ADR-267). With web research off such a question is
 answered DIRECT from the model's own knowledge. The owner chose to keep the
 rule as it is and drop the test's claim that the direct rule declines this
 case; `tests/test_smarter_chat.py` keeps the research-rule assertion.
+
+## ADR-323 — Mission-plan parsing closes brackets the small model dropped
+
+Status: Accepted (owner, 2026-11-14)
+Date: 2026-11-14
+Ticket: PHX-142
+
+Decision: The 2026-11-11 audit found planned missions failing with
+`responder_output` because `qwen3.5:4b`/`9b` sometimes drop a closing `]` or
+`}` in the plan JSON. The website designer already repairs this slip; its
+helper moves unchanged to `phoenix/core/json_repair.py` (`close_brackets`) and
+both callers import it. `parse_json_object` now applies it only for the plan
+contract (`_PlanWire`, used by the standard, control and research planners),
+only after strict parsing has failed, and only when the reply (after the
+existing fence rule) starts with `{`. The planner call refuses a reply cut
+inside a string, so nothing is added except closing brackets. The repaired
+text goes through the same duplicate-key check, the same `_PlanWire`
+validation and the same `max_steps` limit; anything still invalid fails with
+the same `not_json` or `schema` code as before. This is parse-only: no prompt
+text changes, and assignment, specialist, tool and LEVI verification replies
+are parsed exactly as before.
