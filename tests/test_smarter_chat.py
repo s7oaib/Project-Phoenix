@@ -58,14 +58,21 @@ def _guard() -> PromptInjectionGuard:
     return PromptInjectionGuard(build_default_agent_registry())
 
 
-def test_context_reaches_the_model_only_as_guarded_data() -> None:
+def test_context_reaches_the_model_as_plain_conversation_history() -> None:
+    # Owner decision 2026-10-23 (ADR-264 amended): the user's own earlier turns,
+    # PHOENIX's own answers and the user's saved notes go in as ordinary context,
+    # not inside the prompt-injection wrapper (web, file and screen content keep
+    # their guarded paths).
     async def source() -> ChatContext:
         return ChatContext("User: who made python?\nPHOENIX: Guido.", ("I like tea",))
 
     prompt = asyncio.run(chat_prompt(_guard(), "who made it?", source))
-    assert prompt.startswith("PHOENIX SECURITY POLICY")
-    assert "recent_turns" in prompt and "saved_memory" in prompt
-    assert "who made it?" in prompt
+    assert prompt == (
+        "Earlier in this conversation:\nUser: who made python?\nPHOENIX: Guido.\n\n"
+        "Notes the user saved:\n- I like tea\n\n"
+        "Current message:\nwho made it?"
+    )
+    assert "PHOENIX SECURITY POLICY" not in prompt
 
 
 def test_no_context_or_a_failure_leaves_the_request_unchanged() -> None:
@@ -93,7 +100,11 @@ def test_no_context_or_a_failure_leaves_the_request_unchanged() -> None:
 )
 def test_current_questions_go_to_research(text: str) -> None:
     assert rule_wants_research(text, year=2026)
-    assert not rule_decides_direct(text)
+    # The runtime applies the research rule first. A bare current year is the one
+    # case with no word on the direct rule's blocked list, so that rule alone would
+    # also accept it (owner decision 2026-11-11: keep the rule, drop the claim).
+    if text != "best phones of 2026":
+        assert not rule_decides_direct(text)
 
 
 @pytest.mark.parametrize(

@@ -76,6 +76,10 @@ PASS = '{"checks":[{"criterion":"Correct","passed":true,"evidence_summary":"Fine
 FILE_SENTINEL = "SENTINEL-CONTENT-93"
 NOTES = f"Project codename: PELICAN-7. {FILE_SENTINEL}\n"
 QUESTION = "What is the codename? USER-SENTINEL-11"
+# PHX-131 (ADR-225): requests the pre-triage rule leaves to model triage ("compare"
+# and "file" are on its blocked list); a clearly simple request never reaches it.
+TRIAGED_TEXT = "Compare two greetings."
+TRIAGED_QUESTION = "What is the codename in the file? USER-SENTINEL-11"
 # Model output that must never reach a response (only the final answer may).
 MODEL_SENTINELS = ("PLAN-SENTINEL", "STEP-SENTINEL", "SPECIALIST-SENTINEL")
 UNKNOWN = "aaaaaaaa-0000-4000-8000-00000000000b"
@@ -520,7 +524,7 @@ def test_chat_path_is_optional_triage_decides_or_client_chooses(
 ) -> None:
     # PHX-105 (ADR-090): omitted, PHOENIX triages; given, the client decides.
     roles = backend.provider.roles
-    triaged = wait_for(client, chat(client, "Say hello.")["mission_id"])
+    triaged = wait_for(client, chat(client, TRIAGED_TEXT)["mission_id"])
     assert (triaged["status"], triaged["path"], triaged["triage_outcome"]) == (
         "completed",
         "direct",
@@ -529,7 +533,7 @@ def test_chat_path_is_optional_triage_decides_or_client_chooses(
     assert roles == ["triage", "direct"]
     for path in ("direct", None):  # an explicit null is the same as omitted
         roles.clear()
-        body = wait_for(client, chat(client, "Hi.", path=path)["mission_id"])
+        body = wait_for(client, chat(client, TRIAGED_TEXT, path=path)["mission_id"])
         assert body["status"] == "completed"
         if path:
             assert (body["path"], body["triage_outcome"]) == ("direct", "client")
@@ -550,7 +554,7 @@ def test_triaged_mission_rerun_after_approval_reuses_the_decision(
 ) -> None:
     set_workspace(client, backend.workspace)
     backend.provider.replies["triage"] = '{"path": "complex"}'
-    accepted = chat(client, QUESTION)
+    accepted = chat(client, TRIAGED_QUESTION)
     waiting = wait_for(client, accepted["mission_id"])
     assert waiting["status"] == "waiting_permission", waiting
     assert (waiting["path"], waiting["triage_outcome"]) == ("complex", "decided")

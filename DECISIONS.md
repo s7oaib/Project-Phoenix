@@ -7868,3 +7868,47 @@ paths. Live after the change: four follow-ups answered in 0.9-1.9 s with the
 conversation kept; facts still come from the small model and can be wrong.
 
 [OK] Command outcome recorded
+
+## ADR-320 — The FYP benchmark measures the product as shipped, pre-triage rule included
+
+Status: Accepted (owner, 2026-11-11)
+Date: 2026-11-14
+Ticket: PHX-141
+
+Decision: `scripts/fyp_multi_agent.py` runs missions exactly as the product
+does, so the PHX-131 pre-triage rule (ADR-225) applies. On `phoenix-fyp` 1.0.0
+the rule sends three of the 16 cases DIRECT with no triage call and no LEVI
+check (instruction-uppercase, instruction-word-count, reasoning-ordering); the
+results already report DIRECT answers separately as "unverified by design".
+Configuration (2) figures recorded after this date are therefore not directly
+comparable with the 2026-10-22 run, and any report using both must say so. The
+benchmark does not bypass the rule.
+
+## ADR-321 — Screen vision is built fail-soft at backend start
+
+Status: Accepted (owner, 2026-11-11)
+Date: 2026-11-14
+Ticket: PHX-141
+
+Decision: `OllamaVisionInterpreter` accepts a bare loopback URL only (PHX-052).
+Since PHX-135 wired it into startup, a model URL with a path or a non-loopback
+host stopped the backend with `VisionError`. `open_services` now catches that
+one error, logs a warning that carries the error code and never the URL, and
+passes `screen=None` to `QuickCommandRunner`, whose existing answer is "I can't
+see your screen right now." Everything else starts as before. The vision
+boundary itself is unchanged.
+
+## ADR-322 — A bare current year does not make the direct rule decline
+
+Status: Accepted (owner, 2026-11-11, confirmed 2026-11-14)
+Date: 2026-11-14
+Ticket: PHX-141
+
+Decision: `rule_decides_direct` (ADR-226) declines time-bound requests through
+its blocked words; a bare year such as "best phones of 2026" contains none, so
+that rule alone accepts it. The runtime applies `rule_wants_research` first
+(ADR-266), which catches a current or future year whenever web research is
+enabled (the default, ADR-267). With web research off such a question is
+answered DIRECT from the model's own knowledge. The owner chose to keep the
+rule as it is and drop the test's claim that the direct rule declines this
+case; `tests/test_smarter_chat.py` keeps the research-rule assertion.

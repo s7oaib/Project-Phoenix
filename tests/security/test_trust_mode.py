@@ -2,7 +2,9 @@
 
 import os
 import sys
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -54,7 +56,13 @@ ENGINE = PermissionEngine(
 )
 
 
-def req(tool="t.p1", resource="https://example.com", task="task1", rid="r1", action="act"):
+def req(
+    tool: str = "t.p1",
+    resource: str = "https://example.com",
+    task: str | None = "task1",
+    rid: str = "r1",
+    action: str = "act",
+) -> PermissionRequest:
     return PermissionRequest(
         request_id=rid,
         actor_id="a",
@@ -68,7 +76,7 @@ def req(tool="t.p1", resource="https://example.com", task="task1", rid="r1", act
 
 
 @pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     h = tmp_path / "Users" / "me"
     for d in ("Desktop", "Documents", "Downloads", "AppData", ".ssh"):
         (h / d).mkdir(parents=True)
@@ -84,17 +92,17 @@ def home(tmp_path, monkeypatch):
     TRUST.workspace_root = None
 
 
-def status(r):
+def status(r: PermissionRequest) -> PermissionStatus:
     return ENGINE.evaluate(r).status
 
 
-def test_default_off_and_prompts():
+def test_default_off_and_prompts() -> None:
     assert TRUST.enabled is False and TRUST.snapshot()["since"] is None
     for t in ("t.p1", "t.p2", "t.p3", "t.p4"):
         assert status(req(t)) == PermissionStatus.APPROVAL_REQUIRED
 
 
-def test_on_off_and_snapshot():
+def test_on_off_and_snapshot() -> None:
     TRUST.set(True)
     snap = TRUST.snapshot()
     assert snap["enabled"] and snap["since"] and snap["allow"] and snap["deny"]
@@ -103,7 +111,7 @@ def test_on_off_and_snapshot():
 
 
 @pytest.mark.parametrize("tool", ["t.p1", "t.p2", "t.p3"])
-def test_p1_p3_auto_as_trust_grant(tool):
+def test_p1_p3_auto_as_trust_grant(tool: str) -> None:
     TRUST.set(True)
     d = ENGINE.evaluate(req(tool))
     assert d.status == PermissionStatus.ALLOWED
@@ -111,36 +119,45 @@ def test_p1_p3_auto_as_trust_grant(tool):
     assert d.matched_grant_id in TRUST.grant_ids
 
 
-def test_p3_without_task_or_session_still_prompts():
+def test_p3_without_task_or_session_still_prompts() -> None:
     TRUST.set(True)
     assert status(req("t.p3", task=None)) == PermissionStatus.APPROVAL_REQUIRED
 
 
-def test_p4_once_per_task():
+def test_p4_once_per_task() -> None:
     TRUST.set(True)
     assert status(req("t.p4")) == PermissionStatus.APPROVAL_REQUIRED
     TRUST.approve_task("task1", "trust-approval-1")
     d = ENGINE.evaluate(req("t.p4", rid="r2"))
-    assert d.status == PermissionStatus.ALLOWED and d.user_decision_id == "trust-approval-1"
+    assert (
+        d.status == PermissionStatus.ALLOWED
+        and d.user_decision_id == "trust-approval-1"
+    )
     assert status(req("t.p4", task="task2")) == PermissionStatus.APPROVAL_REQUIRED
 
 
-def test_p5_never():
+def test_p5_never() -> None:
     TRUST.set(True)
     TRUST.approve_task("task1", "x")
     assert status(req("t.p5")) == PermissionStatus.BLOCKED
 
 
-def test_payments_and_send_never_auto():
+def test_payments_and_send_never_auto() -> None:
     TRUST.set(True)
     TRUST.approve_task("task1", "x")
     assert status(req("pay.p4")) == PermissionStatus.APPROVAL_REQUIRED
-    assert status(req("t.p4", action="send_email")) == PermissionStatus.APPROVAL_REQUIRED
-    assert status(req("t.p1", action="send_message")) == PermissionStatus.APPROVAL_REQUIRED
-    assert never_auto("browser.click", "purchase") and not never_auto("t.p4", "delete_file")
+    assert (
+        status(req("t.p4", action="send_email")) == PermissionStatus.APPROVAL_REQUIRED
+    )
+    assert (
+        status(req("t.p1", action="send_message")) == PermissionStatus.APPROVAL_REQUIRED
+    )
+    assert never_auto("browser.click", "purchase") and not never_auto(
+        "t.p4", "delete_file"
+    )
 
 
-def test_minted_grant_dies_with_kill_switch():
+def test_minted_grant_dies_with_kill_switch() -> None:
     TRUST.set(True)
     d = ENGINE.evaluate(req("t.p1"))
     gid = d.matched_grant_id
@@ -149,7 +166,7 @@ def test_minted_grant_dies_with_kill_switch():
     assert status(req("t.p1", rid="r9")) == PermissionStatus.APPROVAL_REQUIRED
 
 
-def test_kill_switch_mid_task():
+def test_kill_switch_mid_task() -> None:
     TRUST.set(True)
     TRUST.approve_task("task1", "x")
     assert status(req("t.p4")) == PermissionStatus.ALLOWED
@@ -162,7 +179,7 @@ def test_kill_switch_mid_task():
 
 
 # -- file scope ---------------------------------------------------------------
-def test_allowed_and_denied_paths(home, tmp_path):
+def test_allowed_and_denied_paths(home: Path, tmp_path: Path) -> None:
     ws = tmp_path / "ws"
     ws.mkdir()
     TRUST.workspace_root = str(ws)
@@ -187,10 +204,12 @@ def test_allowed_and_denied_paths(home, tmp_path):
     ]
     for p in bad:
         assert not TRUST.path_allowed(str(p)), p
-        assert status(req("t.p3", resource=str(p))) == PermissionStatus.APPROVAL_REQUIRED
+        assert (
+            status(req("t.p3", resource=str(p))) == PermissionStatus.APPROVAL_REQUIRED
+        )
 
 
-def test_hardening_case_dotdot_unc_ads(home):
+def test_hardening_case_dotdot_unc_ads(home: Path) -> None:
     TRUST.set(True)
     d = home / "Desktop"
     assert not TRUST.path_allowed(str(d / ".." / "AppData" / "x"))
@@ -208,7 +227,7 @@ def test_hardening_case_dotdot_unc_ads(home):
         assert TRUST.path_allowed(str(d).upper() + "\\a.txt")
 
 
-def test_symlink_escape(home):
+def test_symlink_escape(home: Path) -> None:
     TRUST.set(True)
     link = home / "Desktop" / "lnk"
     try:
@@ -219,7 +238,7 @@ def test_symlink_escape(home):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="8.3 names are Windows only")
-def test_short_name_cannot_hide_denied_dir(home):
+def test_short_name_cannot_hide_denied_dir(home: Path) -> None:
     import ctypes
 
     TRUST.set(True)
@@ -232,13 +251,16 @@ def test_short_name_cannot_hide_denied_dir(home):
     assert not TRUST.path_allowed(buf.value + "\\file")
 
 
-def test_non_path_resources_unaffected():
+def test_non_path_resources_unaffected() -> None:
     TRUST.set(True)
-    assert status(req("t.p1", resource="https://evil.example/a?b=c")) == PermissionStatus.ALLOWED
+    assert (
+        status(req("t.p1", resource="https://evil.example/a?b=c"))
+        == PermissionStatus.ALLOWED
+    )
     assert status(req("t.p1", resource="spotify:track:1")) == PermissionStatus.ALLOWED
 
 
-def test_routes_get_post():
+def test_routes_get_post() -> None:
     app = FastAPI()
     app.include_router(router, prefix="/v1")
     c = TestClient(app)
@@ -252,7 +274,7 @@ def test_routes_get_post():
     assert c.post("/v1/trust", json={}).status_code == 422
 
 
-def test_recycle(tmp_path, monkeypatch):
+def test_recycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SystemRoot", REAL_SYSTEM_ROOT)  # the fixture fakes it
     f = tmp_path / "gone.txt"
     f.write_text("x")

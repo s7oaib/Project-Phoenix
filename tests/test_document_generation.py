@@ -1051,7 +1051,7 @@ def test_no_authority_or_schema_changes_and_inert_architecture() -> None:
     scripts = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
     assert (
         scripts.get_heads() == ["0010_triage_rule"]
-        and len(list(scripts.walk_revisions())) == 9
+        and len(list(scripts.walk_revisions())) == 10
     )
     tree = ast.parse(inspect.getsource(module))
     imports = [x.module for x in ast.walk(tree) if isinstance(x, ast.ImportFrom)]

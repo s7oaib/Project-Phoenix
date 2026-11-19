@@ -79,7 +79,7 @@ test('unknown route IDs safely resolve to home without string coercion', () => {
 });
 
 test('React SSR renders the semantic branded shell and selected home navigation', () => {
-  const markup = renderToStaticMarkup(createElement(app.default));
+  const markup = renderToStaticMarkup(createElement(app.LegacyApp));
   assert.match(markup, /<h1>PHOENIX<\/h1>/);
   assert.match(markup, /Rise from the ashes\./);
   assert.match(markup, /<nav aria-label="Primary navigation">/);
@@ -110,7 +110,7 @@ test('every future workspace renders its own purpose and an honest placeholder',
 });
 
 test('home chat stays honest without fake operations or microphone prerequisites', () => {
-  const markup = renderToStaticMarkup(createElement(app.default));
+  const markup = renderToStaticMarkup(createElement(app.LegacyApp));
   assert.match(markup, /Interface shell — backend integration pending/);
   assert.match(markup, /Not connected\. Backend chat integration is unavailable/);
   assert.match(markup, /without enabling a microphone/);
@@ -220,9 +220,12 @@ test('PHX-080 leaves manifests, entry point and Tauri native security files byte
   // native host (sidecar, proxy, ACL); they stay pinned, at the PHX-106/107 implementation commit.
   const baselines = {
     '4a70867203a70d3a85e2c141ef0dbb92bdff42e2': ['package.json', 'apps/desktop/tsconfig.json', 'apps/desktop/vite.config.ts'],
-    'e34ca3d18e9444ff5ed32b3f1abb60fc5344f246': ['package-lock.json', 'apps/desktop/package.json', 'apps/desktop/src/main.tsx', 'apps/desktop/src-tauri/tauri.conf.json',
+    'e34ca3d18e9444ff5ed32b3f1abb60fc5344f246': ['package-lock.json', 'apps/desktop/src/main.tsx', 'apps/desktop/src-tauri/tauri.conf.json',
       'apps/desktop/src-tauri/Cargo.toml', 'apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/src/main.rs', 'apps/desktop/src-tauri/build.rs'],
-    '0d5de2ef19db99dbccce7177be2ff944d38ab1cb': ['pyproject.toml', 'uv.lock'],
+    // PHX-138 added yt-dlp to pyproject.toml and uv.lock; uv.lock stays pinned, at the PHX-138 commit.
+    'bc87fb14d367e2ede573e65b9d9540394dc78655': ['uv.lock'],
+    // #115 added the GPL-3.0-or-later license fields to pyproject.toml and the desktop manifest; both stay pinned, at that commit.
+    'c32950e58c41491890788c7c1deac70730e8d0e1': ['pyproject.toml', 'apps/desktop/package.json'],
   };
   for (const [commit, paths] of Object.entries(baselines)) {
     for (const path of paths) {
@@ -304,7 +307,7 @@ function connected(messages = [], sendText = async () => {}) {
 }
 
 test('default chat is an editable local draft with an honest empty transcript', () => {
-  const markup = renderToStaticMarkup(createElement(app.default));
+  const markup = renderToStaticMarkup(createElement(app.LegacyApp));
   assert.match(markup, /<h3 id="conversation-heading">Conversation<\/h3>/);
   assert.match(markup, /role="region" aria-label="Conversation transcript" tabindex="0"/);
   assert.match(markup, /<label for="chat-draft">Local draft only<\/label>/);
@@ -411,7 +414,7 @@ test('no callback runs without explicit connected admission or valid text', asyn
   for (const draft of ['', ' \n', 'x'.repeat(4001), {}]) {
     assert.equal(await app.sendDraft(port, draft, { pending: false, cancelled: false }), 'invalid');
   }
-  renderToStaticMarkup(createElement(app.default, { chatPort: port }));
+  renderToStaticMarkup(createElement(app.LegacyApp, { chatPort: port }));
   assert.equal(calls, 0, 'render must not auto-submit');
 });
 
@@ -475,7 +478,7 @@ function hookHarness(port, agentPort, taskPort, permissionPort, memoryPort, file
   return () => {
     stateIndex = 0;
     refIndex = 0;
-    const shell = module.default({ chatPort: port, agentPort, taskPort, permissionPort, memoryPort, filePort, modelPort, voicePort, observabilityPort });
+    const shell = module.LegacyApp({ chatPort: port, agentPort, taskPort, permissionPort, memoryPort, filePort, modelPort, voicePort, observabilityPort });
     const chat = shell.props.children[2].props.children[1].props.children.props.chat;
     const panel = shell.props.children[2].props.children[1].props.children;
     const buttons = shell.props.children[1].props.children[1].props.children.flatMap((group) => group.props.children[1].props.children.map((item) => item.props.children));
@@ -2085,7 +2088,7 @@ test('PHX-087 suppressed sources report counts unavailable rather than claiming 
   assert.doesNotMatch(empty, /Diagnostic counts unavailable/);
 });
 
-test('PHX-108/115/122/129 the native proxy allowlist is exactly the thirty-two documented REST routes', () => {
+test('PHX-108/115/122/129 and PHX UI: the native proxy allowlist is exactly the forty-one REST routes', () => {
   const proxy = readFileSync(new URL('../apps/desktop/src-tauri/src/proxy.rs', import.meta.url), 'utf8');
   const table = proxy.slice(proxy.indexOf('pub const ROUTES'), proxy.indexOf('];', proxy.indexOf('pub const ROUTES')));
   const routes = [...table.matchAll(/Method::(Get|Post|Patch|Delete),\s*"([^"]+)",\s*&\[([^\]]*)\]/g)]
@@ -2105,6 +2108,9 @@ test('PHX-108/115/122/129 the native proxy allowlist is exactly the thirty-two d
     // PHX-122 (ADR-170, ADR-171): voice, the user's uploads and memory notes; DELETE for those two only.
     'GET /voice/status []', 'POST /voice/start []', 'POST /voice/stop []', 'POST /files/upload ["filename"]', 'GET /files ["limit","offset"]',
     'DELETE /files/{id} []', 'GET /memory ["limit","offset"]', 'POST /memory []', 'GET /memory/search ["q","limit"]', 'DELETE /memory/{id} []',
+    // PHX UI (ADR-311): the site builder, the command bar and trust mode; no query. A site id is a slug.
+    'GET /sites []', 'POST /sites []', 'GET /sites/{slug} []', 'POST /sites/{slug}/edit []', 'POST /sites/{slug}/undo []', 'POST /sites/{slug}/redo []',
+    'POST /command []', 'GET /trust []', 'POST /trust []',
   ]);
   // Every fixed route the adapters name is on the allowlist (destructive routes stay absent).
   const core = readFileSync(new URL('../apps/desktop/src/adapters/core.ts', import.meta.url), 'utf8');

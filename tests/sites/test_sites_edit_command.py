@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -211,7 +212,7 @@ def test_set_image_uses_the_copier_and_its_refusal() -> None:
         ("set layout b for the pricing section", lambda s: s.sections[2].layout == "b"),
     ],
 )
-def test_rule_edit(text: str, check) -> None:
+def test_rule_edit(text: str, check: Callable[[SiteSpec], bool]) -> None:
     spec = spec6()
     ops = rule_edit(spec, text)
     assert ops, text

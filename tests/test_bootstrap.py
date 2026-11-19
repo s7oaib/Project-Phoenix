@@ -48,5 +48,6 @@ def test_distribution_has_foundation_runtime_dependencies() -> None:
         "faster-whisper",  # PHX-114 (ADR-105)
         "piper-tts",  # PHX-114 (ADR-106)
         "sounddevice",  # PHX-114 (ADR-107)
+        "yt-dlp",  # PHX-138: YouTube captions
         "numpy",  # PHX-114 (ADR-107)
     }

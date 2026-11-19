@@ -18,10 +18,22 @@ from pathlib import Path
 
 TRUST_REASON = "trust_mode"
 _NEVER_AUTO = frozenset(
-    "pay payment payments purchase checkout buy send email mail message messages sms transfer".split()
+    (
+        "pay payment payments purchase checkout buy send email mail message "
+        "messages sms transfer"
+    ).split()
 )
 _DENY_SEGMENTS = frozenset(
-    {".ssh", ".gnupg", ".aws", ".mozilla", "keepass", "1password", "bitwarden", "lastpass"}
+    {
+        ".ssh",
+        ".gnupg",
+        ".aws",
+        ".mozilla",
+        "keepass",
+        "1password",
+        "bitwarden",
+        "lastpass",
+    }
 )
 _DENY_SUFFIXES = (".pem", ".key", ".pfx", ".p12", ".kdbx", ".kdb")
 _USER_FOLDERS = ("Desktop", "Documents", "Downloads")
@@ -31,21 +43,24 @@ _PATHLIKE = re.compile(r"^(?:[A-Za-z]:|\\\\|//|/|\.\.?[\\/]|file:)|[\\/]")
 
 def never_auto(tool_id: str, action: str) -> bool:
     """Payments and sending messages always need the user, per action."""
-    return bool(_NEVER_AUTO & set(re.split(r"[^a-z0-9]+", f"{tool_id} {action}".lower())))
+    return bool(
+        _NEVER_AUTO & set(re.split(r"[^a-z0-9]+", f"{tool_id} {action}".lower()))
+    )
 
 
 def _long(path: str) -> str:
     """Expand 8.3 short names (Windows) on the deepest existing ancestor."""
     if sys.platform != "win32":
         return path
-    head, tail = path, []
+    head = path
+    tail: list[str] = []
     while head and not os.path.exists(head):
         parent, name = os.path.split(head)
         if parent == head:
             break
         head, tail = parent, [name, *tail]
     buf = ctypes.create_unicode_buffer(32768)
-    if head and ctypes.windll.kernel32.GetLongPathNameW(head, buf, 32768):  # type: ignore[attr-defined]
+    if head and ctypes.windll.kernel32.GetLongPathNameW(head, buf, 32768):
         head = buf.value
     return os.path.join(head, *tail) if tail else head
 
@@ -121,7 +136,13 @@ class TrustState:
         env = os.environ
         roots = [
             env.get(k, "")
-            for k in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData")
+            for k in (
+                "SystemRoot",
+                "ProgramFiles",
+                "ProgramFiles(x86)",
+                "ProgramW6432",
+                "ProgramData",
+            )
         ]
         home = self._home()
         roots += [str(home / "AppData"), f"other users: {home.parent}{os.sep}*"]
@@ -153,18 +174,26 @@ class TrustState:
             if self._denied(candidate):
                 return False
         roots = [r for r in self.allow() if r]
-        return any(
-            _inside(real, os.path.realpath(_long(r))) for r in roots
-        )
+        return any(_inside(real, os.path.realpath(_long(r))) for r in roots)
 
     def _denied(self, path: str) -> bool:
         key = _key(path)
         parts = key.replace("\\", "/").split("/")
         name = parts[-1]
-        if set(parts) & _DENY_SEGMENTS or name.startswith(".env") or name.endswith(_DENY_SUFFIXES):
+        if (
+            set(parts) & _DENY_SEGMENTS
+            or name.startswith(".env")
+            or name.endswith(_DENY_SUFFIXES)
+        ):
             return True
         env = os.environ
-        for var in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"):
+        for var in (
+            "SystemRoot",
+            "ProgramFiles",
+            "ProgramFiles(x86)",
+            "ProgramW6432",
+            "ProgramData",
+        ):
             root = env.get(var)
             if root and _inside(path, root):
                 return True
@@ -172,7 +201,11 @@ class TrustState:
         if _inside(path, str(home / "AppData")):
             return True
         users = home.parent
-        if users != users.parent and _inside(path, str(users)) and not _inside(path, str(home)):
+        if (
+            users != users.parent
+            and _inside(path, str(users))
+            and not _inside(path, str(home))
+        ):
             return True
         return False
 

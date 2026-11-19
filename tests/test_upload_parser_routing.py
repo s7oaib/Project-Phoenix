@@ -1294,7 +1294,7 @@ def test_architecture_inert_source_exact_vocabulary_schema_and_dependencies() ->
     scripts = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
     assert (
         scripts.get_heads() == ["0010_triage_rule"]
-        and len(list(scripts.walk_revisions())) == 9
+        and len(list(scripts.walk_revisions())) == 10
     )
     tree = ast.parse(inspect.getsource(module))
     imports = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}

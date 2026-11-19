@@ -264,4 +264,11 @@ def site_status(site_id: str) -> dict[str, Any] | None:
     return {"status": view["status"], "sections": len(spec["sections"]) if spec else 0}
 
 
-__all__ = ["SiteBusy", "SiteNotFound", "SitesService", "get_default", "set_default", "site_status"]
+__all__ = [
+    "SiteBusy",
+    "SiteNotFound",
+    "SitesService",
+    "get_default",
+    "set_default",
+    "site_status",
+]

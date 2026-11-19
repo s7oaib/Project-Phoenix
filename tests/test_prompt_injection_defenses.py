@@ -1879,9 +1879,7 @@ PHX_120_PATHS = ("phoenix/api/routes/setup.py",)
 # mission_events.py to its own pin (below). PHX-130 moved missions.py, the
 # missions, permissions and schemas routes and server.py to its own pin.
 PHX_TRAIN_COMMIT = "65b3d935d51b241fa9c7d1e6eefaf321184b3460"
-PHX_TRAIN_PATHS = (
-    "phoenix/api/capabilities.py",
-)
+PHX_TRAIN_PATHS = ("phoenix/api/capabilities.py",)
 # PHX-121 (ADR-166) intentionally changed prompts.py (phoenix-prompts-v6 adds
 # the combined planner; every v5 constant unchanged) and runtime.py (planner
 # choice per mission), and added combined_planning.py; prompts.py left the
@@ -2013,11 +2011,7 @@ PHX_129_PATHS = (  # proxy.rs moved to the PHX UI pin
 # left the PHX-048 pin and routes/permissions.py the train pin. All three stay
 # pinned, at the Trust implementation commit.
 PHX_TRUST_COMMIT = "8d1fb07d49601d1a4c79340c7967af510015061f"
-PHX_TRUST_PATHS = (
-    "phoenix/security/permissions.py",
-    "phoenix/tools/filesystem.py",
-    "phoenix/api/routes/permissions.py",
-)
+PHX_TRUST_PATHS = ("phoenix/tools/filesystem.py",)
 # PHX-131 (ADR-225 to ADR-227) intentionally changed triage.py (the pre-triage
 # rule, TriageOutcome.RULE), runtime.py (applying it), persistence/missions.py
 # and schemas.py (the "rule" outcome), the desktop adapter and mission line,
@@ -2059,8 +2053,10 @@ PHX_REVIEW_PATHS: tuple[str, ...] = ()  # runtime.py moved to PHX-140
 # each left its earlier pin and stays pinned, at the PHX-135 implementation
 # commit.
 PHX_135_COMMIT = "1db015a76d95e2ed40430ce3b7117af5e50fca26"
-PHX_135_PATHS = (  # api/missions.py moved to the PHX-135/136 merge pin
-)  # voice.py moved to the expo voice pin, routes/permissions.py to the Trust pin; mission_events.py and server.py moved to the PHX-138 pin
+# api/missions.py moved to the PHX-135/136 merge pin.
+PHX_135_PATHS: tuple[str, ...] = ()
+# voice.py moved to the expo voice pin, routes/permissions.py to the Trust pin;
+# mission_events.py and server.py moved to the PHX-138 pin.
 # api/missions.py carries both PHX-135 and PHX-136; pinned at the merge
 # resolution commit.
 PHX_135_136_COMMIT = "974c91422f1e5a0deefcb5d7ff877e9433eeb6ab"
@@ -2087,16 +2083,19 @@ PHX_140_PATHS = (
 # PHX-139 (ADR-261 to ADR-263): server.py moved to the PHX-139/140 merge pin.
 PHX_139_COMMIT = "875537b36d68c6570350cf7608a75c0a662b791a"
 PHX_139_PATHS: tuple[str, ...] = ()
-# server.py carries PHX-139 and PHX-140; pinned at the local merge resolution.
+# server.py carried PHX-139 and PHX-140 at the local merge resolution; it moved
+# to the PHX-141 fix pin.
 PHX_139_140_COMMIT = "0588b6223af086f6aaed24a6be96fc51c326c9fb"
-PHX_139_140_PATHS = ("phoenix/api/server.py",)
+PHX_139_140_PATHS: tuple[str, ...] = ()
 # 2026-11-06 license PR: package.json gains its "license" field; pinned there.
 PHX_LICENSE_COMMIT = "c32950e58c41491890788c7c1deac70730e8d0e1"
 PHX_LICENSE_PATHS = ("apps/desktop/package.json",)
 # 2026-11-05 expo build, voice (ADR-315 to ADR-319): launcher.py starts the
 # model pre-warm; pinned at the local merge of that work.
 PHX_EXPO_VOICE_COMMIT = "476815b2965d29aa3520e58292458b117a2babd2"
-PHX_EXPO_VOICE_PATHS = ("phoenix/api/launcher.py",)  # voice.py moved to the integration pin
+PHX_EXPO_VOICE_PATHS = (
+    "phoenix/api/launcher.py",
+)  # voice.py moved to the integration pin
 # 2026-11-05 expo build, integration: the four verification steps also accept
 # Trust-mode grants, and the voice service reads website status; pinned at the
 # integration commit.
@@ -2107,10 +2106,7 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/pipeline.py",
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
-    "phoenix/api/routes/sites.py",
-    "phoenix/sites/service.py",
     "apps/desktop/src/adapters/sites.ts",
-    "phoenix/sites/command.py",
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
     "phoenix/agents/research_steps.py",
@@ -2121,11 +2117,37 @@ PHX_EXPO_INTEGRATION_PATHS = (
 # in routes/__init__.py; it left the train block and is pinned at that commit.
 PHX_SITES_COMMIT = "74aef06ac357e1c7e0569763ebdb6fbd86814815"
 PHX_SITES_PATHS = ("phoenix/api/routes/__init__.py",)
+# PHX-141 reformatted source files with ruff format (layout only, no behaviour
+# change): routes/permissions.py left the Trust pin, sites/service.py and
+# sites/command.py the expo integration pin; sites/review.py had no pin. They
+# are pinned at the formatting commit.
+PHX_141_FORMAT_COMMIT = "40dd772ec6932425ba706d06b6b6f020950720a9"
+PHX_141_FORMAT_PATHS = (
+    "phoenix/api/routes/permissions.py",
+    "phoenix/sites/service.py",
+    "phoenix/sites/command.py",
+    "phoenix/sites/review.py",
+)
+# PHX-141 fix commit: server.py builds screen vision fail-soft (a model URL the
+# vision boundary refuses no longer stops the backend), and five files gain
+# typing-only fixes so mypy passes. server.py left the PHX-139/140 pin,
+# routes/sites.py the expo integration pin, security/permissions.py and
+# security/trust.py the formatting pin; sites/editor.py and sites/spec.py had no
+# pin. All six are pinned at the fix commit.
+PHX_141_FIX_COMMIT = "e1c31538d20c773c2e1cb2ab6a6054cf71848b15"
+PHX_141_FIX_PATHS = (
+    "phoenix/api/server.py",
+    "phoenix/api/routes/sites.py",
+    "phoenix/security/permissions.py",
+    "phoenix/security/trust.py",
+    "phoenix/sites/editor.py",
+    "phoenix/sites/spec.py",
+)
 
 
-# PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes and
-# the slug path segment); it left the PHX-123 block and stays pinned at that commit (merge
-# with a merge commit so this commit stays reachable).
+# PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
+# and the slug path segment); it left the PHX-123 block and stays pinned at that commit
+# (merge with a merge commit so this commit stays reachable).
 PHX_UI_COMMIT = "6d427fd20cb01bb664e3b604eb05a11d2bf623e7"
 PHX_UI_PATHS = ("apps/desktop/src-tauri/src/proxy.rs",)
 
@@ -2192,6 +2214,8 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_EXPO_VOICE_PATHS
         and path not in PHX_EXPO_INTEGRATION_PATHS
         and path not in PHX_SITES_PATHS
+        and path not in PHX_141_FORMAT_PATHS
+        and path not in PHX_141_FIX_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2248,6 +2272,8 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         (PHX_EXPO_INTEGRATION_COMMIT, path) for path in PHX_EXPO_INTEGRATION_PATHS
     ]
     baselines += [(PHX_SITES_COMMIT, path) for path in PHX_SITES_PATHS]
+    baselines += [(PHX_141_FORMAT_COMMIT, path) for path in PHX_141_FORMAT_PATHS]
+    baselines += [(PHX_141_FIX_COMMIT, path) for path in PHX_141_FIX_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path

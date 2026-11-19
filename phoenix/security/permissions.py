@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Literal, Self, TypeVar, cast
+from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from pydantic import (
     AwareDatetime,
@@ -382,12 +382,16 @@ def _matches(
     }[grant.duration]
 
 
-def _trust_grant(request: PermissionRequest, risk: ToolRiskLevel) -> PermissionGrant | None:
+def _trust_grant(
+    request: PermissionRequest, risk: ToolRiskLevel
+) -> PermissionGrant | None:
     """The user-created trust-mode grant for this request (P3 needs task/session)."""
     if request.task_id is not None:
-        duration, ids = GrantDuration.TASK, {"task_id": request.task_id}
+        duration = GrantDuration.TASK
+        ids: dict[str, Any] = {"task_id": request.task_id}
     elif request.session_id is not None:
-        duration, ids = GrantDuration.SESSION, {"session_id": request.session_id}
+        duration = GrantDuration.SESSION
+        ids = {"session_id": request.session_id}
     elif risk != ToolRiskLevel.P3:
         duration, ids = GrantDuration.ONCE, {"request_id": request.request_id}
     else:

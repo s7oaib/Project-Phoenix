@@ -12,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, cast
 
+import httpx
 import pytest
 
 from phoenix.api.missions import MissionService
@@ -122,7 +123,9 @@ def request(text: str, turn: str = "t1") -> VoiceResponseRequest:
     return VoiceResponseRequest(session_id="s", turn_id=turn, transcript_text=text)
 
 
-def responder(missions: FakeMissions, output: FakeOutput, **kw: Any):
+def responder(
+    missions: FakeMissions, output: FakeOutput, **kw: Any
+) -> MissionVoiceResponder:
     clips = AckClips(Path("unused"))
     clips._clips.append(audio())
 
@@ -181,7 +184,11 @@ def test_site_outcome_speaks_templated_line_without_a_mission() -> None:
         seen.append((text, active))
         return Outcome("site", "demo")
 
-    polls = iter([{"status": "building"}, {"status": "ready", "sections": [1] * 6}])
+    states: list[dict[str, object]] = [
+        {"status": "building"},
+        {"status": "ready", "sections": [1] * 6},
+    ]
+    polls = iter(states)
 
     async def status(site_id: str) -> dict[str, object]:
         return next(polls)
@@ -335,14 +342,14 @@ def test_prewarm_pins_model_30m_and_fails_soft(
         sent.update(url=url, **kw["json"])
         return types.SimpleNamespace(raise_for_status=lambda: None)
 
-    monkeypatch.setattr(prewarm.httpx, "post", post)
+    monkeypatch.setattr(httpx, "post", post)
     assert prewarm.prewarm_ollama("http://x") is True
     assert sent["model"] == "qwen3.5:4b" and sent["keep_alive"] == "30m"
 
     def down(*a: Any, **k: Any) -> None:
         raise OSError
 
-    monkeypatch.setattr(prewarm.httpx, "post", down)
+    monkeypatch.setattr(httpx, "post", down)
     assert prewarm.prewarm_ollama("http://x") is False
     assert prewarm.start_prewarm() == []  # no threads under pytest
 

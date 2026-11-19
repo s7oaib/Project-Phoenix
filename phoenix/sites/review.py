@@ -44,7 +44,9 @@ def polish_copy(spec: SiteSpec) -> tuple[SiteSpec, str]:
 
 def _luminance(color: str) -> float:
     channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    lin = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
 
@@ -65,7 +67,11 @@ def verify(spec: SiteSpec, floor: float = 4.5) -> tuple[SiteSpec, str]:
     accent = contrast(theme["primary"], theme["bg"])
     if accent < 2.0:
         best = max((DARK, LIGHT), key=lambda c: contrast(c, theme["bg"]))
-        fixes.append(f"accent contrast {accent:.1f} to {contrast(best, theme['bg']):.1f}")
+        fixes.append(
+            f"accent contrast {accent:.1f} to {contrast(best, theme['bg']):.1f}"
+        )
         theme["primary"] = best
-    note = "fixed " + ", ".join(fixes) if fixes else f"all clear, contrast {ratio:.1f}:1"
+    note = (
+        "fixed " + ", ".join(fixes) if fixes else f"all clear, contrast {ratio:.1f}:1"
+    )
     return SiteSpec.model_validate(data), note

@@ -10,7 +10,7 @@ simple English into ops without a model (the fallback when the model fails).
 import copy
 import re
 from collections.abc import Callable
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -267,7 +267,7 @@ def _section(
     spec: SiteSpec, phrase: str, selected: str | None
 ) -> dict[str, Any] | None:
     """Find a section by "this", id (s3), kind word or title text."""
-    secs = spec.model_dump(mode="json")["sections"]
+    secs: list[dict[str, Any]] = spec.model_dump(mode="json")["sections"]
     phrase = phrase.lower().strip()
     if selected and re.search(r"\b(this|it|selected|current)\b", phrase):
         return next((s for s in secs if s["id"] == selected), None)
@@ -342,7 +342,7 @@ def rule_edit(
             r"colou?r|theme|accent|primary|background|\bbg\b|text|site|page|\bit\b", low
         )
     ):
-        value, what = _hex(m["v"]), m["what"]
+        value, what = cast(str, _hex(m["v"])), m["what"]  # non-empty: checked above
         if re.search(r"background|\bbg\b", what):
             ops = [{"op": "set_theme", "key": "bg", "value": value}]
             if not readable(value, theme.text):

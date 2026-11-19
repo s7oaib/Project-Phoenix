@@ -259,14 +259,18 @@ def test_forced_complex_runs_full_pipeline_for_every_case(tmp_path: Path) -> Non
 
 
 def test_default_triage_records_decided_path_and_outcome(tmp_path: Path) -> None:
-    # Triage sends the three instruction cases DIRECT and the rest COMPLEX.
+    # The scripted triage sends the three instruction cases DIRECT and the rest
+    # COMPLEX. PHX-131 (ADR-225): the pre-triage rule decides three suite cases
+    # first, with no triage call (instruction-uppercase, instruction-word-count
+    # and reasoning-ordering), so triage runs for the other 13: case 0 goes
+    # DIRECT by triage, cases 1, 2 and 5 by rule, and 12 go COMPLEX.
     provider = ScriptedProvider(direct=frozenset({0, 1, 2}))
     code, results, out = _run(tmp_path, provider)
     assert code == 0
     assert results["path"] == {"requested": "triage", "used": "triage"}
     s = results["summary"]
-    assert s["paths"] == {"complex": 13, "direct": 3}
-    assert s["triage_outcomes"] == {"decided": 16}
+    assert s["paths"] == {"complex": 12, "direct": 4}
+    assert s["triage_outcomes"] == {"decided": 13, "rule": 3}
     assert s["score_accuracy"] == 1.0 and s["outcomes"]["completed"] == 16
     first = results["trials_detail"][0]
     assert (first["path"], first["triage_outcome"], first["triage_reason"]) == (
@@ -277,25 +281,26 @@ def test_default_triage_records_decided_path_and_outcome(tmp_path: Path) -> None
     assert first["generations"] == 2 and first["levi_passed"] == 0  # triage, direct
     assert (first["verified"], first["direct_fallback"]) == (False, False)
     assert s["by_path"]["direct"] == {
-        "missions": 3,
-        "completed": 3,
-        "scorable": 3,
-        "passed": 3,
+        "missions": 4,
+        "completed": 4,
+        "scorable": 4,
+        "passed": 4,
         "verification": "unverified by design",
         "pass_rate": 1.0,
     }
-    assert s["by_path"]["complex"]["levi_verified"] == 13
-    assert s["levi_verified_passes"] == 11  # 2 of the 13 are unscored planning
+    assert s["by_path"]["complex"]["levi_verified"] == 12
+    assert s["levi_verified_passes"] == 10  # 2 of the 12 are unscored planning
     assert results["trials_detail"][3]["generations"] == 7
-    assert provider.roles[:3] == ["triage", "direct", "triage"]
+    # Case 0: triage then direct. Case 1: direct by rule, no triage.
+    assert provider.roles[:3] == ["triage", "direct", "direct"]
     assert s["roles"]["triage"] == {
         "thinking": "off",
-        "generations": 16,
-        "models": {"qwen3.5:4b": 16},
+        "generations": 13,
+        "models": {"qwen3.5:4b": 13},
     }
     summary = (out / multi.SUMMARY_NAME).read_text("utf-8")
-    assert "missions by path complex 13, direct 3" in summary
-    assert "triage outcomes decided 16" in summary
+    assert "missions by path complex 12, direct 4" in summary
+    assert "triage outcomes decided 13, rule 3" in summary
 
 
 def test_failures_feed_codes_levi_counts_and_category_accuracy(
@@ -318,11 +323,15 @@ def test_failures_feed_codes_levi_counts_and_category_accuracy(
     failing.replies["final_verifier"] = FAIL
     _, failed, _ = _run(tmp_path / "f", failing)
     fs = failed["summary"]
-    assert fs["outcomes"]["failed"] == 16 and fs["outcomes"]["completed"] == 0
-    assert fs["failure_codes"] == {"verification_failed": 16}
-    assert (fs["levi"]["passed"], fs["levi"]["failed"]) == (16, 16)
-    assert fs["levi"]["missions_with_failed_check"] == 16
-    assert fs["score_accuracy"] == 0.0 and fs["mission_latency_ms"]["count"] == 0
+    # The 13 COMPLEX missions fail LEVI's final check. The three cases the
+    # pre-triage rule sends DIRECT (PHX-131) have no LEVI check, so they
+    # complete, unverified by design, and are the only scored passes.
+    assert fs["outcomes"]["failed"] == 13 and fs["outcomes"]["completed"] == 3
+    assert fs["failure_codes"] == {"verification_failed": 13}
+    assert (fs["levi"]["passed"], fs["levi"]["failed"]) == (13, 13)
+    assert fs["levi"]["missions_with_failed_check"] == 13
+    assert fs["score_accuracy"] == pytest.approx(3 / 14)
+    assert fs["mission_latency_ms"]["count"] == 3
 
 
 def test_runtime_defect_is_recorded_and_fails_the_run(tmp_path: Path) -> None:
@@ -444,7 +453,9 @@ def test_compare_builds_side_by_side_table(tmp_path: Path) -> None:
     assert sum(r["best"] for r in rows) == 2 and rows[0]["best"]
     assert all(r["same_task_set"] for r in rows)
     assert rows[0]["output_tokens_per_task"] == 4.0
-    assert rows[-1]["output_tokens_per_task"] == 21.0  # triage + 6 COMPLEX turns
+    # 13 missions take triage + 6 COMPLEX turns (21 tokens); the 3 rule-DIRECT
+    # missions take one turn (3 tokens): (13 * 21 + 3 * 3) / 16.
+    assert rows[-1]["output_tokens_per_task"] == 17.625
     assert rows[-1]["score_accuracy"] == 1.0
     table = (out / multi.COMPARISON_NAME).read_text("utf-8")
     assert "| (2) | PHOENIX multi-agent (triage) | mixed by role | 100% |" in table
@@ -481,9 +492,10 @@ def test_compare_builds_side_by_side_table(tmp_path: Path) -> None:
     assert rendered["summary"]["success_rate_excl_fallbacks"] == 1.0
     assert rendered["rerendered"]["from"] == str(older)
     assert json.loads(older.read_text("utf-8"))["summary"] == {"stale": True}
-    assert "missions by path complex 16" in (again / multi.SUMMARY_NAME).read_text(
-        "utf-8"
-    )
+    # Triage says COMPLEX for all 13 it sees; the rule sent the other 3 DIRECT.
+    assert "missions by path complex 13, direct 3" in (
+        again / multi.SUMMARY_NAME
+    ).read_text("utf-8")
 
 
 def test_compare_rejects_wrong_file_before_running(tmp_path: Path) -> None:
@@ -522,22 +534,23 @@ def test_dispatch_flags_and_dry_run(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "first", "decided", "outcome"),
+    ("path", "first", "paths", "outcomes"),
     [
-        ("direct", "direct", "direct", "client"),
-        ("complex", "planner", "complex", "client"),
-        ("triage", "triage", "complex", "decided"),
+        ("direct", "direct", {"direct"}, {"client"}),
+        ("complex", "planner", {"complex"}, {"client"}),
+        # Triage says COMPLEX; the pre-triage rule sends three cases DIRECT.
+        ("triage", "triage", {"complex", "direct"}, {"decided", "rule"}),
     ],
 )
 def test_path_flag_selects_and_records_path(
-    tmp_path: Path, path: str, first: str, decided: str, outcome: str
+    tmp_path: Path, path: str, first: str, paths: set[str], outcomes: set[str]
 ) -> None:
     provider = ScriptedProvider()
     code, results, _ = _run(tmp_path, provider, "--path", path)
     assert code == 0 and provider.roles[0] == first
     assert results["path"] == {"requested": path, "used": path}
-    assert {t["path"] for t in results["trials_detail"]} == {decided}
-    assert {t["triage_outcome"] for t in results["trials_detail"]} == {outcome}
+    assert {t["path"] for t in results["trials_detail"]} == paths
+    assert {t["triage_outcome"] for t in results["trials_detail"]} == outcomes
     assert results["summary"]["score_accuracy"] == 1.0
 
 

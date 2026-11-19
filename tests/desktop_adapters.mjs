@@ -31,6 +31,9 @@ function loader(externals = {}) {
     const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
     const require = (name) => {
       if (name in externals) return externals[name];
+      // PHX UI (ADR-310): App's default export is now the HUD, which renders the retained workspace as
+      // `<LegacyApp {...props} />` under its SYSTEM tab (pinned below). These tests cover that workspace.
+      if (path === 'App.tsx' && name === './Hud') return { __esModule: true, get default() { return module.exports.LegacyApp; } };
       if (name.endsWith('.css')) return {};
       if (name === 'react') return React;
       if (name.startsWith('.')) {
@@ -387,6 +390,11 @@ test('PHX-106/107 no credential, backend address or network primitive exists in 
   for (const path of ['main.tsx', 'adapters/core.ts', 'adapters/ConnectedApp.tsx', 'adapters/SetupViews.tsx', 'adapters/CapabilityViews.tsx', 'App.tsx']) assert.doesNotMatch(source(path), /@tauri-apps/, path);
   const imports = [...source('adapters/tauri.ts').matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'([^']+)'/g)].map((match) => [match[2], match[1].split(',').map((name) => name.trim()).sort()]);
   assert.deepEqual(imports, [['@tauri-apps/api/core', ['invoke', 'isTauri']], ['@tauri-apps/api/event', ['listen']], ['./core', ['ApiResult', 'HttpMethod', 'Transport', 'TransportHandlers']]]);
+});
+
+test('PHX UI the HUD is the default App and hands its props unchanged to the retained workspace under SYSTEM', () => {
+  assert.match(source('App.tsx'), /^export \{ default \} from '\.\/Hud';$/m);
+  assert.match(source('Hud.tsx'), /\{tab === 'system' \? \(\s*<div className="hud-system"><LegacyApp \{\.\.\.props\} \/><\/div>/);
 });
 
 test('PHX-107 ConnectedApp renders the connection bar and the live App without inline styles', async () => {

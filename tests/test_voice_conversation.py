@@ -1343,6 +1343,7 @@ def test_static_isolation_no_concrete_engine_or_unauthorized_import() -> None:
         "phoenix.voice.stt",
         "phoenix.voice.tts",
         "phoenix.voice.vad",
+        "uuid",  # PHX-132: uuid4 ids only
     }
     forbidden = {
         "create_task",

@@ -599,7 +599,7 @@ def record(status: MissionStatus) -> MissionRecord:
     return MissionRecord.model_construct(status=status)
 
 
-def test_spoken_outcomes_never_claim_success_or_approve() -> None:
+def test_spoken_outcomes_never_claim_success_or_reach_the_runtime() -> None:
     assert _spoken_outcome(record(MissionStatus.COMPLETED), "Paris.") == "Paris."
     assert "permission" in _spoken_outcome(
         record(MissionStatus.WAITING_PERMISSION), None
@@ -608,14 +608,16 @@ def test_spoken_outcomes_never_claim_success_or_approve() -> None:
     assert "couldn't" in _spoken_outcome(record(MissionStatus.COMPLETED), None)
     assert "cancelled" in _spoken_outcome(record(MissionStatus.CANCELLED), None)
     assert "longer" in _spoken_outcome(None, None)
-    # The responder reads missions; it never decides permissions (INV-003).
+    # The responder reads missions. PHX-135 (ADR-245, owner override of ADR-108):
+    # it may pass on the user's own spoken approve or deny of the one bound request;
+    # it still never revokes a grant, re-runs a mission or reaches the runtime.
     tree = ast.parse((ROOT / "phoenix/api/voice.py").read_text("utf-8"))
     called = {
         node.func.attr
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
     }
-    assert not called & {"approve", "deny", "revoke", "use_runtime", "run_again"}
+    assert not called & {"revoke", "use_runtime", "run_again"}
 
 
 # ---- faster-whisper adapters
@@ -1563,7 +1565,9 @@ def test_spoken_request_runs_as_a_chat_mission_and_the_answer_is_spoken(
         (mission,) = missions
         assert status["mission_id"] == mission["mission_id"]
         assert status["conversation_id"] == mission["conversation_id"]
-        assert mission["triage_outcome"] == "decided"  # PHOENIX triaged it
+        # PHX-131 (ADR-225): PHOENIX decided, here by its pre-triage rule;
+        # never the client.
+        assert mission["triage_outcome"] == "rule"
         detail = client.get(f"/missions/{mission['mission_id']}").json()
         assert detail["request_text"] == f"what is two plus two? {SENTINEL}"
         assert detail["status"] == "completed"

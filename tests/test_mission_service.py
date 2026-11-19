@@ -109,13 +109,20 @@ def role_of(request: GenerationRequest) -> str:
     return request.messages[0].text.splitlines()[0].removeprefix("PHOENIX ROLE: ")
 
 
+def current_message(request: GenerationRequest) -> str:
+    """The user's own message. PHX-140 (ADR-264) puts earlier turns of the same
+    conversation before it as context; these tests identify missions by their own
+    text (the context itself is covered in tests/test_smarter_chat.py)."""
+    return request.messages[1].text.rsplit("Current message:\n", 1)[-1]
+
+
 class ScriptedProvider(ModelProvider):
     """Answers by role; an optional gate holds every generation until set."""
 
     def __init__(self) -> None:
         super().__init__("ollama")
         self.replies: dict[str, Reply] = {
-            "direct": lambda request: f"Answer: {request.messages[1].text}",
+            "direct": lambda request: f"Answer: {current_message(request)}",
             "planner": json.dumps(
                 {
                     "steps": [
@@ -168,7 +175,7 @@ class ScriptedProvider(ModelProvider):
         role = role_of(request)
         self.roles.append(role)
         if role == "direct":
-            self.direct_texts.append(request.messages[1].text)
+            self.direct_texts.append(current_message(request))
         self.running += 1
         self.max_running = max(self.max_running, self.running)
         try:

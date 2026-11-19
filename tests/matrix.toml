@@ -106,6 +106,11 @@ path = "tests/test_aizen_planner.py"
 categories = ["unit"]
 
 [[file]]
+path = "tests/test_answer_stream.py"
+categories = ["unit"]
+# PHX-132; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
 path = "tests/test_api.py"
 categories = ["unit", "api_contract"]
 # api_contract: test_health_contract, test_unknown_route
@@ -170,6 +175,11 @@ categories = ["unit", "integration", "end_to_end", "permissions", "prompt_inject
 # end_to_end: test_demo5_reads_the_pdf_and_saves_the_summary
 # permissions: test_approval_gate_never_admits_p3_p4_or_p5, test_demo6_reads_example_com_and_denies_the_p4_click
 # prompt_injection: test_demo8_levi_rejects_the_injected_answer
+
+[[file]]
+path = "tests/test_open_app_store_apps.py"
+categories = ["unit"]
+# PHX-137; mapped as unit only until its other categories are evidenced per test.
 
 [[file]]
 path = "tests/test_phoenix_control_smoke.py"
@@ -431,6 +441,16 @@ categories = ["unit", "integration", "routing"]
 # (real orchestrator/AIZEN/router/task graph/handoff/LEVI/lifecycle, scripted model)
 
 [[file]]
+path = "tests/test_phx139_speed.py"
+categories = ["unit"]
+# PHX-139; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
+path = "tests/test_planner_tier.py"
+categories = ["unit"]
+# PHX-134; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
 path = "tests/test_prompt_injection_defenses.py"
 categories = ["unit", "integration", "tools", "permissions", "prompt_injection", "permission_bypass", "secret_leakage", "forged_tool_results"]
 # prompt_injection: test_representative_detection_and_original_preservation
@@ -445,6 +465,21 @@ categories = ["unit", "prompt_injection"]
 path = "tests/test_pudding_memory_service.py"
 categories = ["unit", "integration", "secret_leakage"]
 # secret_leakage: test_rejected_or_malformed_policy_never_opens_session
+
+[[file]]
+path = "tests/test_quick_commands.py"
+categories = ["unit"]
+# PHX-130; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
+path = "tests/test_quick_commands_more.py"
+categories = ["unit"]
+# PHX-133; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
+path = "tests/test_quick_commands_play_open.py"
+categories = ["unit"]
+# PHX-136; mapped as unit only until its other categories are evidenced per test.
 
 [[file]]
 path = "tests/test_request_triage.py"
@@ -509,6 +544,11 @@ categories = ["unit", "permissions", "permission_bypass", "secret_leakage"]
 # secret_leakage: test_exact_redaction, test_material_rejected_by_normal_memory
 
 [[file]]
+path = "tests/test_smarter_chat.py"
+categories = ["unit"]
+# PHX-140; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
 path = "tests/test_spotify_integration.py"
 categories = ["unit", "integration", "tools", "permissions", "permission_bypass", "prompt_injection", "secret_leakage", "forged_tool_results"]
 # secret_leakage: test_secret_failure_before_http
@@ -544,6 +584,11 @@ categories = ["unit", "tools", "prompt_injection"]
 # prompt_injection: test_schema_description_permission_audit_strings_are_inert
 
 [[file]]
+path = "tests/test_triage_rule.py"
+categories = ["unit"]
+# PHX-131; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
 path = "tests/test_tts_provider.py"
 categories = ["unit", "voice_states", "permission_bypass"]
 # permission_bypass: test_voice_evidence_cannot_be_permission_or_tool
@@ -574,6 +619,11 @@ categories = ["unit", "integration", "voice_states", "recovery", "permission_byp
 # recovery: test_stage_failures_and_degraded_recovery (degraded fail-safe path)
 
 [[file]]
+path = "tests/test_voice_grant_screen.py"
+categories = ["unit"]
+# PHX-135; mapped as unit only until its other categories are evidenced per test.
+
+[[file]]
 path = "tests/test_voice_pipeline.py"
 categories = ["unit", "integration", "api_contract", "voice_states", "recovery", "end_to_end", "permission_bypass", "secret_leakage"]
 # PHX-114 voice pipeline (fake audio/models; live test skipped unless PHOENIX_VOICE_LIVE=1)
@@ -583,7 +633,7 @@ categories = ["unit", "integration", "api_contract", "voice_states", "recovery",
 # test_user_speech_interrupts_playback_and_becomes_the_next_turn
 # recovery: test_voice_failures_never_break_text_chat, test_transcription_failures_retry_quietly_then_fall_back_to_text
 # api_contract: test_voice_routes_require_the_token_and_start_nothing_by_themselves
-# permission_bypass: test_spoken_outcomes_never_claim_success_or_approve
+# permission_bypass: test_spoken_outcomes_never_claim_success_or_reach_the_runtime
 # secret_leakage: test_voice_service_publishes_allowlisted_state_and_isolates_failures
 
 [[file]]
@@ -611,6 +661,11 @@ categories = ["unit", "integration", "tools", "permissions", "permission_bypass"
 path = "tests/test_youtube_integration.py"
 categories = ["unit", "integration", "tools", "permissions", "permission_bypass", "prompt_injection", "secret_leakage", "forged_tool_results"]
 # secret_leakage: test_api_key_never_enters_httpx_info_logs
+
+[[file]]
+path = "tests/test_youtube_summary.py"
+categories = ["unit"]
+# PHX-138; mapped as unit only until its other categories are evidenced per test.
 
 [[file]]
 path = "tests/workspace.test.mjs"

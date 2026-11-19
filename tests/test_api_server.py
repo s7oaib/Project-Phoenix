@@ -79,6 +79,7 @@ from phoenix.tools.open_app import open_app_tool_definitions
 from phoenix.tools.open_link import open_link_tool_definitions
 from phoenix.tools.web_research import web_research_tool_definitions
 from phoenix.tools.youtube import youtube_tool_definitions
+from phoenix.tools.youtube_transcript import youtube_transcript_tool_definitions
 
 HEAD = "0010_triage_rule"
 ROOT = Path(__file__).resolve().parents[1]
@@ -272,6 +273,7 @@ def test_lifespan_builds_services_once_and_closes_them(settings: AppSettings) ->
             *control_tool_definitions(),
             *open_link_tool_definitions(),  # PHX-130
             *open_app_tool_definitions(),  # PHX-133
+            *youtube_transcript_tool_definitions(),  # PHX-138
         )
         assert services.runtime._research is None
         # No workspace yet: capability steps offer media only, not documents.
@@ -474,6 +476,32 @@ def test_database_behind_head_is_unavailable(settings: AppSettings) -> None:
     assert response.status_code == 503
     assert response.json()["status"] == "unavailable"
     assert response.json()["database"] == {"at_head": False}
+
+
+def test_refused_vision_url_starts_the_backend_with_screen_description_off(
+    settings: AppSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    # PHX-141 (ADR-321): the vision boundary takes a bare loopback URL only; any
+    # other model URL must not stop startup, and the log says why without the URL.
+    config = ServerConfig(
+        ollama_base_url="http://127.0.0.1:59999/private-path",
+        probe_timeout_seconds=0.2,
+    )
+    app = build_server_app(
+        settings, security=SECURITY, config=config, provider_factory=factory()
+    )
+    with caplog.at_level("WARNING", logger="phoenix.api.server"):
+        with client_for(app) as client:
+            assert client.get("/ready").status_code in (200, 503)
+            quick = services_of(client).missions._quick
+            assert quick is not None and quick._screen is None
+    lines = [
+        r.getMessage() for r in caplog.records if "Screen description" in r.getMessage()
+    ]
+    assert lines == [
+        "Screen description is off: Vision boundary failure: invalid_input"
+    ]
+    assert "private-path" not in caplog.text
 
 
 def test_readiness_echoes_no_detail_or_url(settings: AppSettings) -> None:

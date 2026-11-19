@@ -26,7 +26,7 @@ def test_rule_never_sends_a_complex_routing_case_direct() -> None:
     "text",
     [
         "What is the capital of Japan?",
-        "Who wrote the play Romeo and Juliet?",
+        "Who wrote Romeo and Juliet?",  # "play" is blocked since PHX-136
         "Explain in one sentence what photosynthesis is.",
         "Tell me a joke.",
     ],

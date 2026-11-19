@@ -13,7 +13,10 @@ from phoenix.sites.generator import parse_json
         ('```json\n{"a": {"b": "x"}\n```', {"a": {"b": "x"}}),  # fenced and truncated
         ('{"a": "it\\"s {fine}"}', {"a": 'it"s {fine}'}),  # braces in strings
         ('noise {"a": 1} tail', {"a": 1}),  # prose around valid JSON
-        ('{"s": [{"i": [{"t": "x"}}, {"k": 2}]}', {"s": [{"i": [{"t": "x"}]}, {"k": 2}]}),  # }} for ]}
+        (
+            '{"s": [{"i": [{"t": "x"}}, {"k": 2}]}',
+            {"s": [{"i": [{"t": "x"}]}, {"k": 2}]},
+        ),  # }} for ]}
     ],
 )
 def test_parse_json_repairs_missing_closers(text: str, expected: object) -> None:

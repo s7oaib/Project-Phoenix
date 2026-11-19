@@ -119,6 +119,17 @@ class FakeColibri(ModelProvider):
         )
 
 
+@pytest.fixture(autouse=True)
+def fixed_host_ram(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The gate reads the host's real RAM total for its headroom criterion, and
+    FixedProbe reports 12 GiB in use, so these tests failed on any machine with
+    less than 13.5 GiB (a CI runner). The host total is pinned at 24 GiB."""
+    import psutil
+
+    memory = psutil.virtual_memory()._replace(total=24 * gate.GIB)
+    monkeypatch.setattr(psutil, "virtual_memory", lambda: memory)
+
+
 class FixedProbe:
     def sample(self) -> ResourceSnapshot:
         return ResourceSnapshot(
