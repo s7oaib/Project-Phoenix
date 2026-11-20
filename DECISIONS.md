@@ -7919,9 +7919,11 @@ Status: Accepted (owner, 2026-11-14)
 Date: 2026-11-14
 Ticket: PHX-142
 
-Decision: The 2026-11-11 audit found planned missions failing with
-`responder_output` because `qwen3.5:4b`/`9b` sometimes drop a closing `]` or
-`}` in the plan JSON. The website designer already repairs this slip; its
+Decision: `qwen3.5:4b`/`9b` sometimes drop a closing `]` or `}` in JSON (seen
+in site specs). The 2026-11-20 diagnosis of planned missions found no such slip
+in the plan reply in 17 runs: those failures came from the verifier and
+tool-request replies (PHX-144). This repair is a fallback for plan replies,
+kept for providers without constrained JSON output. The website designer already repairs this slip; its
 helper moves unchanged to `phoenix/core/json_repair.py` (`close_brackets`) and
 both callers import it. `parse_json_object` now applies it only for the plan
 contract (`_PlanWire`, used by the standard, control and research planners),
