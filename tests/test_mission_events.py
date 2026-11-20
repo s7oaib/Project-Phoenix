@@ -516,7 +516,7 @@ def test_failed_verification_publishes_verification_failed(stack: Stack) -> None
     [
         # Rejected before a call exists: only tool.failed.
         (tool_request("write_text", FILENAME), "tool_rejected", []),
-        (tool_request("read_text", "../outside.txt"), "tool_rejected", []),
+        (tool_request("read_text", "../outside.txt"), "outside_workspace", []),
         # A real call that the tool reports as failed.
         (
             tool_request("read_text", "missing.txt"),

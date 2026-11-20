@@ -7996,3 +7996,29 @@ text as before. No prompt text changes.
 
 Consequence: like ADR-324, FYP configuration (2) numbers recorded after this
 change are not comparable with earlier runs.
+
+## ADR-327 — File tools stay workspace-only; Trust mode does not widen them
+
+Status: Accepted (owner, 2026-11-21: option A, keep the workspace-only boundary)
+Date: 2026-11-21
+Ticket: PHX-147 (ADR-326 is reserved for PHX-146)
+
+Decision: The 2026-11-11 live audit (row F5) showed a file read outside the
+workspace with Trust mode on failing with a generic `tool_failed`. Two layers
+disagree by design. Trust mode (ADR-308) allows Desktop, Documents, Downloads,
+project folders and the workspace for permission decisions (approvals and
+grants). `FilesystemTool` and the document tools take workspace-relative paths
+only (ADR-048, ADR-094). The boundary is unchanged: the Trust allow-list never
+widens file tools, so no option that adds absolute-path reads (per-path approval
+in Trust, or extra allowed folders) was taken. A document or read proposal whose
+path is absolute, a drive or UNC path, `~`, `file:` or climbs with `..` is
+rejected before a call is built. The mission fails with the new stable code
+`outside_workspace` (a `ToolStepRejected` subclass, so nothing else changes), and
+the desktop mission line names the workspace folder and says to change it in
+Settings. Other rejections keep `tool_rejected`.
+
+Tests: `tests/security/test_trust_file_scope.py` pins that `FilesystemCall`
+refuses an absolute path even where `TRUST.path_allowed` accepts it.
+
+Consequence: extra allowed folders in Settings (option C) are a separate later
+ticket, read-only first, with their own ADR.

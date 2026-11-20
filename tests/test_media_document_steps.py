@@ -1073,10 +1073,10 @@ def test_write_path_traversal_in_a_mission_is_rejected(stack: Stack, path: str) 
         sections=[{"heading": "x", "paragraphs": ["x"]}],
     )
     result = mission(stack, (stack.document_grant("create", "out/x.md"),))
-    assert result.failure_code is MissionFailureCode.TOOL_REJECTED
+    assert result.failure_code is MissionFailureCode.OUTSIDE_WORKSPACE
     assert result.trace.capability_calls == ()
     assert not (stack.root.parent / "escape.md").exists()
-    assert [e.payload.get("code") for e in stack.tool_events()] == ["tool_rejected"]
+    assert [e.payload.get("code") for e in stack.tool_events()] == ["outside_workspace"]
 
 
 def test_overwrite_attempt_fails_explicitly(stack: Stack) -> None:

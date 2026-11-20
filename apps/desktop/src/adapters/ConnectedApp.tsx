@@ -51,11 +51,14 @@ const triageText: Readonly<Record<string, string>> = {
 const failureText: Readonly<Record<string, string>> = {
   secret_text_refused: 'secret_text_refused: PHOENIX does not type passwords, keys or other secrets; type it yourself',
 };
+/** PHX-147 (ADR-327): file tools stay inside the workspace folder; Trust mode does not widen them. */
+const outsideText = (root?: string | null): string =>
+  `outside_workspace: PHOENIX file tools only reach the workspace folder${root ? ` (${root})` : ''}; change it in Settings`;
 /** Review M1: a completed mission always states whether LEVI verified it, in text; a direct
  *  fallback is never described as planned steps. */
-export function missionLine(mission: MissionView): string {
+export function missionLine(mission: MissionView, workspaceRoot?: string | null): string {
   const status = missionText[mission.status] ?? mission.status;
-  const failure = mission.failureCode ? ` (${failureText[mission.failureCode] ?? mission.failureCode})` : '';
+  const failure = mission.failureCode ? ` (${mission.failureCode === 'outside_workspace' ? outsideText(workspaceRoot) : failureText[mission.failureCode] ?? mission.failureCode})` : '';
   const verification = mission.verification ? ` · ${verificationText[mission.verification]}` : '';
   const fallback = mission.verification === 'unverified_direct_fallback';
   const path = !mission.path || fallback || mission.verification === 'unverified_direct' ? '' :
@@ -90,7 +93,7 @@ export function ConnectionBar({ connection, store }: { connection: ConnectionVie
             <option value="direct">Override: direct answer</option>
             <option value="complex">Override: planned steps (AIZEN plan, workspace documents)</option>
           </select>
-          {mission && <span className="connection-value">{missionLine(mission)}</span>}
+          {mission && <span className="connection-value">{missionLine(mission, workspace?.root)}</span>}
           {mission && (mission.status === 'queued' || mission.status === 'running') &&
             <button type="button" onClick={() => void store.missionAction('cancel')}>Cancel mission</button>}
           {mission && mission.status === 'failed' && mission.failureCode === 'interrupted' && !mission.rerunId &&
