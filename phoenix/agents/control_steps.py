@@ -1680,6 +1680,7 @@ class ControlVerificationResponder(ModelVerificationResponder):
                 ),
                 user,
                 contract=_LenientChecksWire,
+                schema=True,
             ),
             self._max_checks,
         )

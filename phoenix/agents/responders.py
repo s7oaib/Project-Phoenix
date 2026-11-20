@@ -114,10 +114,14 @@ async def _generate(
     user: str,
     *,
     contract: type[BaseModel] | None = None,
+    schema: bool = False,
 ) -> str:
     """One model call. PHX-144 (ADR-324): a call whose reply is parsed as JSON passes
-    the same contract it is validated against; its schema goes with the request and
-    sampling is fixed at temperature 0. The reply is still checked exactly as before."""
+    the contract it is validated against, and sampling is fixed at temperature 0.
+    Only the calls that failed on shape live (verifier checks, the document tool
+    request) also send ``schema=True``: the contract's schema goes with the request,
+    since constrained decoding is slow on this hardware. The reply is still checked
+    exactly as before."""
     provider = binding.provider
     request = GenerationRequest(
         model_id=binding.model_id,
@@ -127,7 +131,7 @@ async def _generate(
         ),
         max_output_tokens=binding.max_output_tokens,
         temperature=None if contract is None else 0.0,
-        response_schema=None if contract is None else contract.model_json_schema(),
+        response_schema=contract.model_json_schema() if schema and contract else None,
     )
     async with await binding.lifecycle.acquire_heavy(
         provider_id=provider.provider_id,
@@ -548,7 +552,7 @@ class ModelVerificationResponder:
         )
         wire = parse_json_object(
             await _generate(
-                self._binding, "verifier", system, user, contract=_ChecksWire
+                self._binding, "verifier", system, user, contract=_ChecksWire, schema=True
             ),
             _ChecksWire,
         )

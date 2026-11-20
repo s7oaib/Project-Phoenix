@@ -1145,6 +1145,7 @@ class CapabilityVerificationResponder(ModelVerificationResponder):
                 system,
                 user,
                 contract=_LenientChecksWire,
+                schema=True,
             ),
             self._max_checks,
         )

@@ -1,6 +1,7 @@
-"""PHX-144 (ADR-324): every model call whose reply is parsed as JSON sends that
-reply's schema and temperature 0; free-text calls send neither; the reply is
-still checked exactly as before."""
+"""PHX-144 (ADR-324): every model call whose reply is parsed as JSON sends
+temperature 0; only the verifier checks and the document tool request also send
+their reply's schema; free-text calls send neither; the reply is still checked
+exactly as before."""
 
 import ast
 import asyncio
@@ -103,11 +104,22 @@ def _request(**extra: object) -> GenerationRequest:
 # ---- the helper
 
 
-def test_a_json_call_sends_its_contract_schema_and_temperature_zero() -> None:
+def test_a_json_call_sends_temperature_zero_but_no_schema_by_default() -> None:
     provider = CapturingProvider('{"steps": [{"objective": "x"}]}')
     asyncio.run(_generate(_binding(provider), "planner", "s", "u", contract=_PlanWire))
     (sent,) = provider.requests
-    assert sent.response_schema == _PlanWire.model_json_schema()
+    assert (sent.response_schema, sent.temperature) == (None, 0.0)
+
+
+def test_a_constrained_call_sends_its_contract_schema_and_temperature_zero() -> None:
+    provider = CapturingProvider('{"checks": []}')
+    asyncio.run(
+        _generate(
+            _binding(provider), "verifier", "s", "u", contract=_ChecksWire, schema=True
+        )
+    )
+    (sent,) = provider.requests
+    assert sent.response_schema == _ChecksWire.model_json_schema()
     assert sent.temperature == 0.0
 
 
@@ -126,7 +138,9 @@ def test_a_reply_that_still_breaks_the_schema_fails_as_before() -> None:
     )
     provider = CapturingProvider(repeated)
     text = asyncio.run(
-        _generate(_binding(provider), "verifier", "s", "u", contract=_ChecksWire)
+        _generate(
+            _binding(provider), "verifier", "s", "u", contract=_ChecksWire, schema=True
+        )
     )
     with pytest.raises(ResponderOutputError) as error:
         parse_json_object(text, _ChecksWire)
@@ -157,9 +171,10 @@ def test_colibri_ignores_the_schema() -> None:
 # ---- every call site (pins the wiring)
 
 
-def _calls() -> dict[tuple[str, str], str | None]:
-    """(file, role) -> the contract expression passed to _generate, or None."""
-    found: dict[tuple[str, str], str | None] = {}
+def _calls() -> dict[tuple[str, str], tuple[str | None, bool]]:
+    """(file, role) -> (the contract expression passed to _generate or None,
+    whether it passes schema=True)."""
+    found: dict[tuple[str, str], tuple[str | None, bool]] = {}
     for path in sorted(AGENTS.glob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
         for node in ast.walk(tree):
@@ -174,11 +189,26 @@ def _calls() -> dict[tuple[str, str], str | None]:
                 (ast.unparse(k.value) for k in node.keywords if k.arg == "contract"),
                 None,
             )
-            found[(path.name, role)] = contract
+            schema = any(
+                k.arg == "schema" and ast.unparse(k.value) == "True"
+                for k in node.keywords
+            )
+            found[(path.name, role)] = (contract, schema)
     return found
 
 
 LENIENT = "_LenientChecksWire"
+# Calls that also send their schema: the two shape failures seen live.
+CONSTRAINED = {
+    ("responders.py", "'verifier'"),
+    ("tool_steps.py", "'document_specialist'"),
+    ("tool_steps.py", "'document_verifier'"),
+    ("tool_steps.py", "role"),
+    ("tool_steps.py", "'final_verifier'"),
+    ("capability_steps.py", "'capability_verifier'"),
+    ("control_steps.py", "'control_verifier'"),
+    ("retrieval_steps.py", "'knowledge_verifier'"),
+}
 EXPECTED = {
     ("triage.py", "TRIAGE_ROLE"): "_TriageWire",
     ("responders.py", "'planner'"): "_PlanWire",
@@ -215,5 +245,10 @@ FREE_TEXT = {
 def test_every_json_call_passes_its_contract_and_free_text_calls_do_not() -> None:
     calls = _calls()
     assert set(calls) == set(EXPECTED) | FREE_TEXT
-    assert {key: calls[key] for key in EXPECTED} == EXPECTED
-    assert all(calls[key] is None for key in FREE_TEXT)
+    assert {key: calls[key][0] for key in EXPECTED} == EXPECTED
+    assert all(calls[key] == (None, False) for key in FREE_TEXT)
+
+
+def test_only_the_verifier_checks_and_document_tool_request_send_a_schema() -> None:
+    calls = _calls()
+    assert {key for key, (_, schema) in calls.items() if schema} == CONSTRAINED

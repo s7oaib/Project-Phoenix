@@ -750,6 +750,7 @@ class KnowledgeVerificationResponder(ModelVerificationResponder):
                 ),
                 user,
                 contract=_LenientChecksWire,
+                schema=True,
             ),
             self._max_checks,
         )
