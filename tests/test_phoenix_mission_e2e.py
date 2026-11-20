@@ -641,7 +641,7 @@ def test_path_traversal_is_rejected_without_effect(
         "read_text", relative_path
     )
     result = mission(stack, (stack.grant(),))
-    assert result.failure_code == MissionFailureCode.TOOL_REJECTED
+    assert result.failure_code == MissionFailureCode.OUTSIDE_WORKSPACE
     assert result.trace.tool_calls == ()
     assert "outside\n" not in stack.provider.prompts_text()
     assert stack.audit_rows() == 0

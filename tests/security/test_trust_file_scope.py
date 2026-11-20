@@ -64,7 +64,10 @@ def test_mission_step_names_outside_workspace(home: Path) -> None:
         assert _failure_code(caught.value) is MissionFailureCode.OUTSIDE_WORKSPACE
 
 
-@pytest.mark.parametrize("path", ["notes/todo.txt", "a..b.txt", "docs/q3.pdf", "."])
+@pytest.mark.parametrize(
+    "path",
+    ["notes/todo.txt", "a..b.txt", "docs/q3.pdf", ".", "~notes.txt", "~$doc.docx"],
+)
 def test_workspace_relative_paths_pass(path: str) -> None:
     reject_outside_workspace(path)
 

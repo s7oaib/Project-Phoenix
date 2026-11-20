@@ -116,7 +116,7 @@ class ToolStepOutsideWorkspace(ToolStepRejected):
     """
 
 
-_OUTSIDE = re.compile(r"^(?:[A-Za-z]:|[\\/]|~|file:)", re.IGNORECASE)
+_OUTSIDE = re.compile(r"^(?:[A-Za-z]:|[\\/]|~(?:[\\/]|$)|file:)", re.IGNORECASE)
 
 
 def reject_outside_workspace(path: str) -> None:
