@@ -34,6 +34,7 @@ from phoenix.agents.verifier import (
     VerificationDraft,
     VerificationRequest,
 )
+from phoenix.core.json_repair import close_brackets
 from phoenix.models.lifecycle import ModelLifecycleManager
 from phoenix.models.provider import (
     GenerationRequest,
@@ -192,6 +193,23 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return value
 
 
+def _repaired_plan(text: str) -> object:
+    """PHX-142 (ADR-323): a plan reply that failed strict parsing is parsed once
+    more with its unbalanced brackets closed; nothing else is added, and the
+    result goes through the same duplicate-key and schema checks."""
+    body = _unfenced(text)
+    if not body.startswith("{"):
+        return None
+    try:
+        return json.loads(
+            close_brackets(body, close_string=False), object_pairs_hook=_unique_keys
+        )
+    except _DuplicateKeyError:
+        raise ResponderOutputError(ResponderErrorCode.SCHEMA) from None
+    except (ValueError, RecursionError):
+        return None
+
+
 def parse_json_object(text: str, contract: type[_Wire]) -> _Wire:
     """Exactly one JSON object, optionally in one code fence, then strict validation.
 
@@ -203,7 +221,7 @@ def parse_json_object(text: str, contract: type[_Wire]) -> _Wire:
     except _DuplicateKeyError:
         raise ResponderOutputError(ResponderErrorCode.SCHEMA) from None
     except (ValueError, RecursionError):
-        raise ResponderOutputError(ResponderErrorCode.NOT_JSON) from None
+        value = _repaired_plan(text) if contract is _PlanWire else None
     if not isinstance(value, dict):
         raise ResponderOutputError(ResponderErrorCode.NOT_JSON)
     try:

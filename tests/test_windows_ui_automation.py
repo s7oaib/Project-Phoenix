@@ -1484,6 +1484,8 @@ def test_source_architecture_and_immutability() -> None:
         # PHX-111 (ADR-135) adds web_research_enabled; config.py is hash-pinned
         # (PHX_111_PATHS in test_prompt_injection_defenses.py).
         ":(exclude)phoenix/core/config.py",
+        # PHX-142 (ADR-323) adds the shared JSON bracket repair module.
+        ":(exclude)phoenix/core/json_repair.py",
         # PHX-100 (ADR-084) adds these new modules; every file that existed in
         # phoenix/api stays protected.
         ":(exclude)phoenix/api/server.py",

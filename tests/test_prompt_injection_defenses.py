@@ -1949,8 +1949,7 @@ PHX_126_PATHS: tuple[str, ...] = ()
 # merge with a merge commit so this commit stays reachable).
 PHX_125B_COMMIT = "1071c4fefb15ff1410d972e23c1507ae11de975b"
 PHX_125B_PATHS = (  # capability_steps.py and tool_steps.py moved to the expo pin
-    "phoenix/agents/prompts.py",
-    "phoenix/agents/responders.py",
+    "phoenix/agents/prompts.py",  # responders.py moved to the PHX-142 pin
 )
 # PHX-128 (ADR-210; owner-approved 2026-10-22) intentionally changed
 # control_steps.py (the performed-action LEVI check) and runtime.py (offering
@@ -2143,6 +2142,16 @@ PHX_141_FIX_PATHS = (
     "phoenix/sites/editor.py",
     "phoenix/sites/spec.py",
 )
+# PHX-142 (ADR-323) moved the site designer's bracket repair out of
+# sites/generator.py into the new phoenix/core/json_repair.py and made
+# responders.py use it as a fallback when a mission plan fails strict parsing.
+# responders.py left the PHX-125b pin; sites/generator.py had no pin. Both are
+# pinned at the PHX-142 commit.
+PHX_142_COMMIT = "c5cfe2491c520ff8da2a5668195c5dcb461c4d6b"
+PHX_142_PATHS = (
+    "phoenix/agents/responders.py",
+    "phoenix/sites/generator.py",
+)
 
 
 # PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
@@ -2216,6 +2225,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_SITES_PATHS
         and path not in PHX_141_FORMAT_PATHS
         and path not in PHX_141_FIX_PATHS
+        and path not in PHX_142_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2274,6 +2284,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_SITES_COMMIT, path) for path in PHX_SITES_PATHS]
     baselines += [(PHX_141_FORMAT_COMMIT, path) for path in PHX_141_FORMAT_PATHS]
     baselines += [(PHX_141_FIX_COMMIT, path) for path in PHX_141_FIX_PATHS]
+    baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path

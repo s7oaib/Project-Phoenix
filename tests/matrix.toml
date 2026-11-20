@@ -446,6 +446,11 @@ categories = ["unit"]
 # PHX-139; mapped as unit only until its other categories are evidenced per test.
 
 [[file]]
+path = "tests/test_planner_bracket_repair.py"
+categories = ["unit"]
+# PHX-142; parser-level unit tests only.
+
+[[file]]
 path = "tests/test_planner_tier.py"
 categories = ["unit"]
 # PHX-134; mapped as unit only until its other categories are evidenced per test.

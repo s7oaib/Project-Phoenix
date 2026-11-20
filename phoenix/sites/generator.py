@@ -12,6 +12,7 @@ import re
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
+from phoenix.core.json_repair import close_brackets
 from phoenix.models.provider import (
     GenerationRequest,
     MessageRole,
@@ -76,38 +77,6 @@ def provider_model_fn(providers: Sequence[ModelProvider]) -> ModelFn | None:
     return call
 
 
-def _close_brackets(text: str) -> str:
-    """Fix the bracket slips qwen3.5:4b makes: a dropped final }, or a } where ]}
-    belongs. A closer that does not match first closes whatever is still open."""
-    out: list[str] = []
-    stack: list[str] = []
-    in_str = escaped = False
-    for ch in text:
-        if in_str:
-            out.append(ch)
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_str = False
-        elif ch == '"':
-            in_str = True
-            out.append(ch)
-        elif ch in "{[":
-            stack.append("}" if ch == "{" else "]")
-            out.append(ch)
-        elif ch in "}]":
-            while stack and stack[-1] != ch:
-                out.append(stack.pop())
-            if stack:
-                stack.pop()
-                out.append(ch)  # a stray closer with nothing open is dropped
-        else:
-            out.append(ch)
-    return "".join(out) + ('"' if in_str else "") + "".join(reversed(stack))
-
-
 def parse_json(text: str) -> Any:
     text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
     try:
@@ -118,7 +87,7 @@ def parse_json(text: str) -> Any:
             raise
         start = min(starts)
         try:
-            return json.loads(_close_brackets(text[start:]))
+            return json.loads(close_brackets(text[start:]))
         except ValueError:
             return json.loads(
                 text[start : text.rfind("}" if text[start] == "{" else "]") + 1]
