@@ -35,7 +35,6 @@ from phoenix.agents.capability_steps import (
     CAPABILITY_TOOL_IDS,
     MEDIA_TOOL_REASON,
     CapabilityCallRecord,
-    CapabilityStepRunner,
     CapabilityTools,
     capability_grants,
 )
@@ -1648,22 +1647,56 @@ def test_create_step_that_only_read_fails_levi(stack: Stack) -> None:
         ),
     )
     result = mission(stack, (stack.document_grant(),), text=CREATE_REQUEST)
+    # PHX-148 (ADR-328): s2's read is rejected before it runs; one retry carries
+    # PHOENIX's reason, and a second read ends the mission (never a false success).
     assert (result.kind, result.failure_code) == (
         MissionKind.FAILED,
-        MissionFailureCode.VERIFICATION_FAILED,
+        MissionFailureCode.TOOL_REJECTED,
     )
     assert [v.verdict for v in result.trace.verifications] == [
         VerificationVerdict.PASSED,
-        VerificationVerdict.FAILED,
     ]
-    # The deterministic check is final: LEVI's model judged s1 only.
-    assert stack.provider.roles().count("capability_verifier") == 1
-    assert "final_answer" not in stack.provider.roles()
+    roles = stack.provider.roles()
+    assert roles.count("document_capability") == 3
+    retry = [r for r in stack.provider.requests if role_of(r) == "document_capability"]
+    assert prompts.DOCUMENT_CREATE_RETRY not in retry[1].messages[-1].text
+    assert prompts.DOCUMENT_CREATE_RETRY in retry[2].messages[-1].text
+    assert "final_answer" not in roles
+    assert [r.tool_id for r in result.trace.capability_calls] == ["document.read"]
+    assert not (stack.root / "out" / "summary.md").exists()
+
+
+def test_create_step_that_reads_first_creates_on_the_retry(stack: Stack) -> None:
+    # PHX-148 (ADR-328): the audit's D2 case, where the retry gets it right.
+    false_success(
+        stack,
+        ("read the text of report.md in the user's workspace", "documents"),
+        (
+            "create a new Markdown file out/summary.md containing a short "
+            "summary of the content read from report.md",
+            "documents",
+        ),
+    )
+    create = proposal(
+        operation="create_document",
+        relative_path="out/summary.md",
+        title="Summary",
+        sections=[{"heading": "Codename", "paragraphs": ["PELICAN-7"]}],
+    )
+    read = proposal(operation="read_document", relative_path="report.md")
+    stack.provider.replies["document_capability"] = lambda request: (
+        create if prompts.DOCUMENT_CREATE_RETRY in request.messages[-1].text else read
+    )
+    grants = (
+        stack.document_grant(),
+        stack.document_grant("create", "out/summary.md", grant_id="Grant.C"),
+    )
+    result = mission(stack, grants, text=CREATE_REQUEST)
     assert [r.tool_id for r in result.trace.capability_calls] == [
         "document.read",
-        "document.read",
+        "document.create",
     ]
-    assert not (stack.root / "out" / "summary.md").exists()
+    assert (stack.root / "out" / "summary.md").exists()
 
 
 def test_document_mission_asking_for_a_file_never_created_fails(stack: Stack) -> None:
@@ -1888,30 +1921,15 @@ def test_v7_read_rule_is_not_rendered_for_a_create(stack: Stack) -> None:
     )
 
 
-# ---- PHX-148 (ADR-328): audit fixes D2 (create rule), D4 (quote rule) and E3
-# (a bounded preview of the text a created file holds).
+# ---- PHX-148 (ADR-328): audit fixes D2 (one create retry), D4 (title quotes, in
+# the research tests) and E3 (a bounded preview of the text a created file holds).
 
-from tests.test_final_grounding import guard  # noqa: E402
 from tests.test_phoenix_runtime import V8_PROMPT_SHA256, digest_of  # noqa: E402
 
 
-def test_phx148_v8_rules_are_pinned_and_sit_before_the_reply_line() -> None:
+def test_phx148_v8_retry_note_is_pinned() -> None:
     for name, digest in V8_PROMPT_SHA256.items():
         assert digest_of(getattr(prompts, name)) == digest, name
-    for system in (prompts.DOCUMENT_CAPABILITY_SYSTEM, prompts.RESEARCH_ANSWER_SYSTEM):
-        assert system.count(prompts.REPLY_LINE) == 1
-
-
-def test_document_step_system_carries_the_create_rule(stack: Stack) -> None:
-    runner = CapabilityStepRunner(
-        CapabilityTools(documents=stack.documents()),
-        guard(),
-        filesystem=None,
-        max_read_bytes=1000,
-    )
-    _, system, _ = runner._system(RoutingDomain.DOCUMENTS)
-    assert f"{prompts.DOCUMENT_CREATE_RULE}\n{prompts.REPLY_LINE}" in system
-    assert prompts.OPERATIONS_PLACEHOLDER not in system
 
 
 @pytest.mark.parametrize("name", ["out/summary.md", "out/summary.docx", "out/t.csv"])

@@ -809,7 +809,7 @@ def test_v3_changes_exactly_the_listed_v2_constants() -> None:
         *V6_PROMPT_SHA256,
         # PHX-125 adds the conditional rules in v7.
         *V7_PROMPT_SHA256,
-        # PHX-148 adds two inserted rules in v8.
+        # PHX-148 adds the create retry note in v8.
         *V8_PROMPT_SHA256,
     }
     for name, digest in V2_PROMPT_SHA256.items():
@@ -952,13 +952,9 @@ V7_PROMPT_SHA256 = {
     "DOCUMENT_READ_ANSWER_RULE": "c5f0cf76e24b941e7f0e7145afc38346",
 }
 V7_CHANGED_SHA256 = {"ASSIGNMENT_SYSTEM": "1ff0bd273d2dced45caabe5ea77c729a"}
-# PHX-148 (ADR-328): phoenix-prompts-v8 adds two rules, each inserted before the
-# reply line it names (owner-gated text); every v7 constant is unchanged.
-V8_PROMPT_SHA256 = {
-    "DOCUMENT_CREATE_RULE": "598485488f9c7e75715d38981c35216a",
-    "RESEARCH_QUOTE_RULE": "32f51bd8e06adf402e9fe9fce9a8d695",
-    "REPLY_LINE": "ca121c7f546ab3625c59b0f53f30c67a",
-}
+# PHX-148 (ADR-328): phoenix-prompts-v8 adds only the document step's retry note
+# (owner-gated text); every v7 constant is unchanged.
+V8_PROMPT_SHA256 = {"DOCUMENT_CREATE_RETRY": "114c0510503593e576591fe004cc288b"}
 
 
 def test_v7_renders_each_rule_only_when_relevant() -> None:

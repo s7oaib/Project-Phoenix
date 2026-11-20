@@ -185,6 +185,12 @@ def requires_written_file(text: str) -> bool:
     return _WRITE_INTENT.search(text) is not None
 
 
+def _misses_create(objective: str, request: "_DocumentRequestWire") -> bool:
+    """PHX-148 (ADR-328): the objective asks for a new file but the request does
+    not create one (the audit's D2 case: the PDF read again instead)."""
+    return request.operation != "create_document" and requires_written_file(objective)
+
+
 def wrote_file(
     records: Sequence["CapabilityCallRecord"], step_id: str | None = None
 ) -> bool:
@@ -472,15 +478,13 @@ class CapabilityStepRunner:
                 prompts.DOCUMENT_OPERATION_LINES[operation]
                 for operation in self._document_operations()
             )
-            # PHX-148 (v8, ADR-328): create_document is always offered here.
-            system = prompts.DOCUMENT_CAPABILITY_SYSTEM.replace(
-                prompts.OPERATIONS_PLACEHOLDER, lines
-            ).replace(
-                prompts.REPLY_LINE,
-                f"{prompts.DOCUMENT_CREATE_RULE}\n{prompts.REPLY_LINE}",
-                1,
+            return (
+                "document_capability",
+                prompts.DOCUMENT_CAPABILITY_SYSTEM.replace(
+                    prompts.OPERATIONS_PLACEHOLDER, lines
+                ),
+                prompts.DOCUMENT_CAPABILITY_TASK,
             )
-            return ("document_capability", system, prompts.DOCUMENT_CAPABILITY_TASK)
         services = [
             prompts.MEDIA_SERVICE_LINES[name]
             for name, tool in (
@@ -739,30 +743,40 @@ class CapabilityStepRunner:
         fixed = (f"Expected output:\n{handoff.expected_output_schema}",)
         boundary = f"{handoff.task_id}:{handoff.step_id}"
         role, system, task = self._system(domain)
-        proposal = await _generate(
-            binding,
-            role,
-            system,
-            "\n\n".join(
-                (
-                    *fixed,
-                    _guarded(
-                        self._guard, f"{boundary}:tool", task, (objective, *prior)
-                    ),
-                )
-            ),
-            contract=(
-                _DocumentEnvelope
-                if domain == RoutingDomain.DOCUMENTS
-                else _MediaEnvelope
-            ),
-            schema=True,
-        )
+
+        async def propose(*notes: str) -> str:
+            return await _generate(
+                binding,
+                role,
+                system,
+                "\n\n".join(
+                    (
+                        *fixed,
+                        *notes,
+                        _guarded(
+                            self._guard, f"{boundary}:tool", task, (objective, *prior)
+                        ),
+                    )
+                ),
+                contract=(
+                    _DocumentEnvelope
+                    if domain == RoutingDomain.DOCUMENTS
+                    else _MediaEnvelope
+                ),
+                schema=True,
+            )
+
+        proposal = await propose()
         try:
             if domain == RoutingDomain.DOCUMENTS:
-                prepared = self._document_call(
-                    parse_json_object(proposal, _DocumentEnvelope).tool_request
-                )
+                wire = parse_json_object(proposal, _DocumentEnvelope).tool_request
+                if _misses_create(handoff.objective, wire):
+                    # PHX-148 (ADR-328): one retry, with PHOENIX's reason.
+                    proposal = await propose(prompts.DOCUMENT_CREATE_RETRY)
+                    wire = parse_json_object(proposal, _DocumentEnvelope).tool_request
+                    if _misses_create(handoff.objective, wire):
+                        raise ToolStepRejected("The step must create the file it names")
+                prepared = self._document_call(wire)
             else:
                 prepared = self._media_call(
                     parse_json_object(proposal, _MediaEnvelope).tool_request
