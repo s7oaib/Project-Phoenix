@@ -171,10 +171,9 @@ def test_colibri_ignores_the_schema() -> None:
 # ---- every call site (pins the wiring)
 
 
-def _calls() -> dict[tuple[str, str], tuple[str | None, bool]]:
-    """(file, role) -> (the contract expression passed to _generate or None,
-    whether it passes schema=True)."""
-    found: dict[tuple[str, str], tuple[str | None, bool]] = {}
+def _sites() -> list[tuple[str, str, str | None, bool]]:
+    """Every _generate call: (file, role, contract expression or None, schema=True)."""
+    found: list[tuple[str, str, str | None, bool]] = []
     for path in sorted(AGENTS.glob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
         for node in ast.walk(tree):
@@ -193,8 +192,13 @@ def _calls() -> dict[tuple[str, str], tuple[str | None, bool]]:
                 k.arg == "schema" and ast.unparse(k.value) == "True"
                 for k in node.keywords
             )
-            found[(path.name, role)] = (contract, schema)
+            found.append((path.name, role, contract, schema))
     return found
+
+
+def _calls() -> dict[tuple[str, str], tuple[str | None, bool]]:
+    """(file, role) -> (contract expression or None, schema=True)."""
+    return {(name, role): (c, s) for name, role, c, s in _sites()}
 
 
 LENIENT = "_LenientChecksWire"
@@ -243,6 +247,8 @@ FREE_TEXT = {
 
 
 def test_every_json_call_passes_its_contract_and_free_text_calls_do_not() -> None:
+    # No two calls in one file share a role, so the mapping below hides none.
+    assert len(_sites()) == len(EXPECTED) + len(FREE_TEXT)
     calls = _calls()
     assert set(calls) == set(EXPECTED) | FREE_TEXT
     assert {key: calls[key][0] for key in EXPECTED} == EXPECTED
