@@ -1896,7 +1896,7 @@ PHX_121_PATHS = ("phoenix/agents/combined_planning.py",)
 # ConnectedApp.tsx to its own pin (below); PHX-129 moved core.ts and
 # SetupViews.tsx to its own pin (below).
 PHX_122_COMMIT = "c39c1009bfcafe6c21e00c99c0d128f479a8d129"
-PHX_122_PATHS = ("apps/desktop/src/adapters/connected.css",)
+PHX_122_PATHS: tuple[str, ...] = ()  # connected.css moved to the PHX-146 pin
 # PHX-123 (ADR-180 to ADR-189) intentionally changed the structured log
 # (quiet HTTP client loggers, redaction), page fetch and URL admission (pinned
 # vetted address, protocol ranges, no downgrade, ports, deadline), the browser
@@ -2019,9 +2019,8 @@ PHX_TRUST_PATHS = ("phoenix/tools/filesystem.py",)
 # ConnectedApp.tsx the PHX-129 block. All stay pinned, at the PHX-131
 # implementation commit.
 PHX_131_COMMIT = "3f7bc22e6550eb08c214158f0a2554fbb8764927"
-PHX_131_PATHS = (
+PHX_131_PATHS = (  # ConnectedApp.tsx moved to the PHX-146 pin
     "alembic/versions/0010_triage_rule.py",
-    "apps/desktop/src/adapters/ConnectedApp.tsx",
     "phoenix/api/routes/schemas.py",
     "phoenix/persistence/missions.py",
 )
@@ -2041,7 +2040,7 @@ PHX_132_PATHS = (  # voice.py moved to PHX-135
 # core.ts and runtime.py carry both PHX-131 and PHX-132; they are pinned at
 # the local merge resolution commit.
 PHX_131_132_COMMIT = "35c9d287255e692837c78c99f37251d4f26065df"
-PHX_131_132_PATHS = ("apps/desktop/src/adapters/core.ts",)
+PHX_131_132_PATHS: tuple[str, ...] = ()  # core.ts moved to the PHX-146 pin
 # runtime.py carries PHX-131, PHX-132 and PHX-134; pinned at that merge.
 PHX_REVIEW_COMMIT = "95ac3006f39796fb7e02b9ae06ea0b282d394ae4"
 PHX_REVIEW_PATHS: tuple[str, ...] = ()  # runtime.py moved to PHX-140
@@ -2129,8 +2128,7 @@ PHX_141_FORMAT_PATHS = (
 # security/trust.py the formatting pin; sites/editor.py and sites/spec.py had no
 # pin. All six are pinned at the fix commit.
 PHX_141_FIX_COMMIT = "e1c31538d20c773c2e1cb2ab6a6054cf71848b15"
-PHX_141_FIX_PATHS = (
-    "phoenix/api/server.py",
+PHX_141_FIX_PATHS = (  # server.py moved to the PHX-146 pin
     "phoenix/api/routes/sites.py",
     "phoenix/security/permissions.py",
     "phoenix/security/trust.py",
@@ -2167,6 +2165,17 @@ PHX_145_PATHS = (
 # pinned at the PHX-142 commit.
 PHX_142_COMMIT = "c5cfe2491c520ff8da2a5668195c5dcb461c4d6b"
 PHX_142_PATHS = ("phoenix/sites/generator.py",)  # responders.py: PHX-144 pin
+# PHX-146 (ADR-326) reports a CPU-only model runtime in readiness and the HUD:
+# server.py left the PHX-141 fix pin, core.ts the PHX-131/132 merge pin,
+# ConnectedApp.tsx the PHX-131 pin and connected.css the PHX-122 pin. All four
+# are pinned at the PHX-146 implementation commit.
+PHX_146_COMMIT = "0241c98e3a4390ca8185ebce3f7b07fa47f09272"
+PHX_146_PATHS = (
+    "apps/desktop/src/adapters/ConnectedApp.tsx",
+    "apps/desktop/src/adapters/connected.css",
+    "apps/desktop/src/adapters/core.ts",
+    "phoenix/api/server.py",
+)
 
 
 # PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
@@ -2243,6 +2252,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_144_PATHS
         and path not in PHX_145_PATHS
         and path not in PHX_142_PATHS
+        and path not in PHX_146_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2304,6 +2314,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_144_COMMIT, path) for path in PHX_144_PATHS]
     baselines += [(PHX_145_COMMIT, path) for path in PHX_145_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
+    baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path
