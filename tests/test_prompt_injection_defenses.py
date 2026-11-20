@@ -2168,8 +2168,8 @@ PHX_142_PATHS = ("phoenix/sites/generator.py",)  # responders.py: PHX-144 pin
 # PHX-146 (ADR-326) reports a CPU-only model runtime in readiness and the HUD:
 # server.py left the PHX-141 fix pin, core.ts the PHX-131/132 merge pin,
 # ConnectedApp.tsx the PHX-131 pin and connected.css the PHX-122 pin. All four
-# are pinned at the PHX-146 implementation commit.
-PHX_146_COMMIT = "0241c98e3a4390ca8185ebce3f7b07fa47f09272"
+# are pinned at the PHX-146 review follow-up commit.
+PHX_146_COMMIT = "2c132eb9d056ebf4f9a25b46f59676b0375b6459"
 PHX_146_PATHS = (
     "apps/desktop/src/adapters/ConnectedApp.tsx",
     "apps/desktop/src/adapters/connected.css",
