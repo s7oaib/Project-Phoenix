@@ -2159,7 +2159,7 @@ PHX_145_PATHS = ("phoenix/agents/control_steps.py",)
 # runtime.py (the code), mission_events.py (the allowlist) and ConnectedApp.tsx
 # (the mission line). They left the PHX-145, PHX-140, PHX-138 and PHX-131 pins
 # and stay pinned at the PHX-147 implementation commit (merge with a merge commit).
-PHX_147_COMMIT = "9333512b46c0f2b4056552ddaa8136c8ed666a87"
+PHX_147_COMMIT = "ff1c7f5e3cb100257055b404fd405276d0477f4d"
 PHX_147_PATHS = (
     "apps/desktop/src/adapters/ConnectedApp.tsx",
     "phoenix/agents/capability_steps.py",
