@@ -283,7 +283,8 @@ def test_capability_mapping(values: object) -> None:
                 caps.supports_tool_use == supported
                 and caps.supports_vision == supported
             )
-            assert not caps.supports_structured_output and caps.supports_cancellation
+            # PHX-144 (ADR-324): Ollama constrains replies to a JSON schema (format).
+            assert caps.supports_structured_output and caps.supports_cancellation
             assert caps.context_limit_tokens == 8192
             assert caps.model_id == "neutral-model" and caps.provider_id == "ollama"
 

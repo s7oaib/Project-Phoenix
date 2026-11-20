@@ -496,10 +496,9 @@ def test_ollama_refresh_uses_neutral_contract() -> None:
                 and record.capabilities.supports_tool_use
             )
             assert record.capabilities.supports_cancellation
-            assert (
-                not record.capabilities.supports_vision
-                and not record.capabilities.supports_structured_output
-            )
+            assert not record.capabilities.supports_vision
+            # PHX-144 (ADR-324): Ollama constrains replies to a JSON schema (format).
+            assert record.capabilities.supports_structured_output
             assert record.capabilities.context_limit_tokens == 8192
             assert store.matching(CapabilityRequirements(requires_tool_use=True)) == (
                 record,
