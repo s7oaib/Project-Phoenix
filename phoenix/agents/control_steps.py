@@ -86,6 +86,7 @@ from phoenix.agents.tool_steps import (
     _Item,
     _LenientChecksWire,
     _model_checks,
+    _trimmed,
 )
 from phoenix.agents.verifier import (
     VerificationCheck,
@@ -1514,12 +1515,14 @@ def _observed(result: _Result) -> dict[str, object]:
 
 def _output_item(evidence: ControlEvidence) -> _Item:
     """The one guarded TOOL_OUTPUT item, identical for the answer turn and LEVI."""
-    return (
-        prompts.TOOL_OUTPUT_ITEM,
-        UntrustedContentOrigin.TOOL_OUTPUT,
-        evidence.source_id,
-        "output",
-        evidence.text,
+    return _trimmed(
+        (
+            prompts.TOOL_OUTPUT_ITEM,
+            UntrustedContentOrigin.TOOL_OUTPUT,
+            evidence.source_id,
+            "output",
+            evidence.text,
+        )
     )
 
 
@@ -1658,12 +1661,14 @@ class ControlVerificationResponder(ModelVerificationResponder):
                             request.objective,
                         ),
                         _output_item(self._evidence),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),

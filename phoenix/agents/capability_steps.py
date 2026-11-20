@@ -75,6 +75,7 @@ from phoenix.agents.tool_steps import (
     _model_checks,
     _rendered,
     _tool_output_item,
+    _trimmed,
     document_grants,
 )
 from phoenix.agents.verifier import (
@@ -896,12 +897,14 @@ class CapabilityStepRunner:
             assert prepared.filesystem is not None
             item = _tool_output_item(prepared.filesystem, field, text)
         else:
-            item = (
-                prompts.TOOL_OUTPUT_ITEM,
-                UntrustedContentOrigin.TOOL_OUTPUT,
-                prepared.call_id,
-                field,
-                text,
+            item = _trimmed(
+                (
+                    prompts.TOOL_OUTPUT_ITEM,
+                    UntrustedContentOrigin.TOOL_OUTPUT,
+                    prepared.call_id,
+                    field,
+                    text,
+                )
             )
         answer_role, answer_system = (
             (
@@ -1012,12 +1015,14 @@ def _render(result: CapabilityResult, relative_path: str | None) -> tuple[str, s
 
 def _issued_item(evidence: CapabilityEvidence) -> _Item:
     field, text = _render(evidence.result, evidence.relative_path)
-    return (
-        prompts.TOOL_OUTPUT_ITEM,
-        UntrustedContentOrigin.TOOL_OUTPUT,
-        evidence.call_id,
-        field,
-        text,
+    return _trimmed(
+        (
+            prompts.TOOL_OUTPUT_ITEM,
+            UntrustedContentOrigin.TOOL_OUTPUT,
+            evidence.call_id,
+            field,
+            text,
+        )
     )
 
 
@@ -1126,12 +1131,14 @@ class CapabilityVerificationResponder(ModelVerificationResponder):
                             request.objective,
                         ),
                         _issued_item(self._evidence),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),
