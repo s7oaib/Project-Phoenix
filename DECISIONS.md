@@ -7936,9 +7936,9 @@ the same `not_json` or `schema` code as before. This is parse-only: no prompt
 text changes, and assignment, specialist, tool and LEVI verification replies
 are parsed exactly as before.
 
-## ADR-324 — JSON-parsed model calls send their schema and temperature 0
+## ADR-324 — JSON-parsed model calls send temperature 0; verifier checks and the tool request send their schema
 
-Status: Accepted (owner, 2026-11-20; PHX-144 Q1-Q8 as recommended)
+Status: Accepted (owner, 2026-11-20; PHX-144 Q1-Q8 as recommended; Q1 narrowed to (b) by the owner after the live acceptance)
 Date: 2026-11-20
 Ticket: PHX-144
 
@@ -7959,6 +7959,16 @@ answer. Free-text calls (direct reply, step specialists, answers, KAIDO) are
 unchanged. No prompt text changes. Every reply is still checked exactly as
 before (duplicate keys, schema, length truncation), and a reply that still fails
 keeps today's failure code. PHX-142's plan repair stays as a fallback.
+
+Amendment (owner, 2026-11-20): the first live acceptance
+(`ACCEPTANCE_PHX-144_2026-11-20`) removed the shape failures but showed
+constrained decoding is slow on the RTX 3050 laptop (9B assignment 2.6-3.9 s to
+14-20 s, verifiers 22-24 s to 32-44 s, triage 0.3-0.6 s to 2.4-4.5 s). The schema
+now goes only with the two failure points seen live, through
+`_generate(..., schema=True)`: the verifier check formats (`_ChecksWire`,
+`_LenientChecksWire`) and the document tool request (`_ToolRequestEnvelope`).
+Every other JSON-parsed call keeps its contract and temperature 0 but sends no
+schema. A test pins which calls send it.
 
 Consequence: FYP configuration (2) numbers recorded after this change are not
 comparable with the 2026-10-22 run or with any run under ADR-320 before it; a

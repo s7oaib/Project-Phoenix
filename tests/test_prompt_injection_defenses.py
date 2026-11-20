@@ -2137,12 +2137,12 @@ PHX_141_FIX_PATHS = (
     "phoenix/sites/editor.py",
     "phoenix/sites/spec.py",
 )
-# PHX-144 (ADR-324) passes each JSON-parsed model call its schema and temperature
-# 0. capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
+# PHX-144 (ADR-324) gives each JSON-parsed model call temperature 0, and the
+# verifier checks and document tool request their schema. capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
 # left the expo integration pin, responders.py the PHX-142 pin, triage.py the
 # PHX-140 pin and ollama.py the PHX-130 pin; retrieval_steps.py and provider.py
-# had no pin. All nine are pinned at the PHX-144 implementation commit.
-PHX_144_COMMIT = "6e4027ff03c26cb76384f6e39465e786ca88860b"
+# had no pin. All nine are pinned at the PHX-144 narrowing commit.
+PHX_144_COMMIT = "c66d09fce0b4dc75c505dc88f062a28d6470b5d4"
 PHX_144_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
