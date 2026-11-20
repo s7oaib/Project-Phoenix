@@ -851,9 +851,10 @@ export class PhoenixStore {
       this.ticks += 1;
       if (this.backend.state === 'ready' && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('metrics');
       // PHX-122 (ADR-172): while KAIDO is engaged, re-read /ready so the banner clears on release.
-      // PHX-146 (ADR-326): and until the runtime's GPU placement is confirmed, since the warm-up
-      // loads the first model after the backend is ready, and so the CPU-only banner clears.
-      if (this.backend.state === 'ready' && (this.kaido?.engaged || this.modelCompute !== 'gpu') && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('ready');
+      // PHX-146 (ADR-326): and while the runtime's placement is unknown or CPU-only, since the
+      // warm-up loads the first model after the backend is ready, and so the banner clears.
+      const placing = this.modelCompute === 'unknown' || this.modelCompute === 'cpu_only';
+      if (this.backend.state === 'ready' && (this.kaido?.engaged || placing) && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('ready');
       // PHX-108: while the first-run screen shows, keep re-checking so it updates as the user
       // starts the runtime or pulls a model.
       if (this.firstRunVisible()) this.schedule('onboarding');
@@ -1148,8 +1149,7 @@ export class PhoenixStore {
     const result = await this.transport.request('GET', '/ready');
     const kaido = readKaido(result.body);
     if (kaido) this.kaido = kaido;
-    const compute = readModelCompute(result.body);
-    if (compute) this.modelCompute = compute;
+    this.modelCompute = readModelCompute(result.body); // undefined: no runtime that reports placement
   }
 
   private async loadVoice(): Promise<void> {

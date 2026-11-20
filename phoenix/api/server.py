@@ -107,6 +107,7 @@ from phoenix.api.missions import MissionService
 from phoenix.api.observability import (
     MetricsCollector,
     VramReport,
+    _no_vram,
     probe_ollama_vram,
 )
 from phoenix.api.onboarding import REQUIRED_MODELS, runtime_installed
@@ -416,9 +417,10 @@ class OllamaComputeMonitor:
         if not running:
             self.state = OllamaCompute.UNKNOWN  # a new Ollama is a new placement
             return self.state
-        if report.status != "ok" or not report.models:
+        loaded = [model for model in report.models if model.size_bytes > 0]
+        if report.status != "ok" or not loaded:
             return self.state
-        if any(model.vram_bytes > 0 for model in report.models):
+        if any(model.vram_bytes > 0 for model in loaded):
             seen = OllamaCompute.GPU
         else:
             seen = OllamaCompute.CPU_ONLY
@@ -430,10 +432,6 @@ class OllamaComputeMonitor:
             )
         self.state = seen
         return seen
-
-
-async def _no_vram() -> VramReport:
-    return VramReport(status="unavailable")
 
 
 @dataclass(frozen=True)
@@ -534,7 +532,8 @@ class PrerequisiteReadiness(_Contract):
     ollama: OllamaPrerequisite
     missing_models: tuple[ModelReadiness, ...]
     # PHX-146 (ADR-326): a warning only; status and missions are unchanged.
-    model_compute: OllamaCompute = OllamaCompute.UNKNOWN
+    # Null when no Ollama provider is configured.
+    model_compute: OllamaCompute | None = None
 
 
 class ReadinessResponse(_Contract):
@@ -588,7 +587,10 @@ def prerequisites(
         (record.provider_id, record.model_id)
         for record in services.capability_registry.list_records()
     }
-    compute = services.ollama_compute.observe(vram, running=running)
+    uses_ollama = any(p.provider_id == OLLAMA_PROVIDER_ID for p in services.providers)
+    compute = (
+        services.ollama_compute.observe(vram, running=running) if uses_ollama else None
+    )
     return PrerequisiteReadiness(
         ollama=ollama,
         missing_models=tuple(

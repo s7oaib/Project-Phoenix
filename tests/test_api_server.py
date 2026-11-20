@@ -46,7 +46,12 @@ from phoenix.api.launcher import (
     main,
     parse_options,
 )
-from phoenix.api.observability import VramModel, VramReport, probe_ollama_vram
+from phoenix.api.observability import (
+    VramModel,
+    VramReport,
+    _no_vram,
+    probe_ollama_vram,
+)
 from phoenix.api.security import LocalApiSecurity
 from phoenix.api.server import (
     STATE_KEY,
@@ -418,6 +423,11 @@ def test_ollama_compute_monitor_classifies_and_remembers(
     assert monitor.observe(idle, running=True) is OllamaCompute.CPU_ONLY
     assert monitor.observe(unreadable, running=True) is OllamaCompute.CPU_ONLY
     assert monitor.observe(_placement(0), running=True) is OllamaCompute.CPU_ONLY
+    # A zero-size entry says nothing about placement.
+    empty = VramReport(
+        status="ok", models=(VramModel(model_id="x", size_bytes=0, vram_bytes=0),)
+    )
+    assert OllamaComputeMonitor().observe(empty, running=True) is OllamaCompute.UNKNOWN
     # Any VRAM is the GPU, partial offload (the 9B on a 6 GB card) included.
     assert monitor.observe(_placement(0, 1_500), running=True) is OllamaCompute.GPU
     assert monitor.observe(_placement(3_000), running=True) is OllamaCompute.GPU
@@ -447,6 +457,7 @@ def test_ready_reports_cpu_only_ollama_without_changing_status(
     )
     with client_for(app) as client:
         services = services_of(client)
+        assert services.vram_probe is not _no_vram  # the PHX-115 probe is wired
         setattr(app.state, STATE_KEY, replace(services, vram_probe=probe))
         body = client.get("/ready").json()
         assert body["status"] == "ready"

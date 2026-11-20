@@ -848,7 +848,7 @@ function computeReady(modelCompute) {
 
 test('PHX-146 readModelCompute admits the three documented placements only', () => {
   for (const value of ['gpu', 'cpu_only', 'unknown']) assert.equal(core.readModelCompute(computeReady(value)), value);
-  for (const bad of [undefined, readyBody(), computeReady('cuda'), computeReady(7), { prerequisites: 'gpu' }]) assert.equal(core.readModelCompute(bad), undefined);
+  for (const bad of [undefined, readyBody(), computeReady('cuda'), computeReady(7), computeReady(null), { prerequisites: 'gpu' }]) assert.equal(core.readModelCompute(bad), undefined);
 });
 
 test('PHX-146 the connection bar warns while the model runtime runs CPU-only and polls /ready until the GPU is confirmed', async () => {
@@ -877,6 +877,13 @@ test('PHX-146 the connection bar warns while the model runtime runs CPU-only and
   const settled = readyCalls();
   await poll();
   assert.equal(readyCalls(), settled);
+  // No Ollama configured (null): nothing to wait for, so no extra /ready polling either.
+  routes['GET /ready'] = { status: 200, body: computeReady(null) };
+  transport.handlers.event(envelope('phoenix.ready', { failsafe_id: MSG1, kaido_scope: 'process' }, { correlation_id: MSG1 }));
+  await scheduler.flush();
+  const quiet = readyCalls();
+  await poll();
+  assert.equal(readyCalls(), quiet);
 });
 
 test('PHX-122 the mic toggle starts and stops voice; events drive the live state; voice never approves', async () => {
