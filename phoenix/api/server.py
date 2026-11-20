@@ -53,7 +53,7 @@ import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -393,6 +393,49 @@ class DatabaseProbe:
             return False  # any database failure or timeout is reported, not raised
 
 
+class OllamaCompute(StrEnum):
+    """PHX-146 (ADR-326): where Ollama placed its loaded models."""
+
+    GPU = "gpu"  # at least one loaded model has VRAM (partial offload counts)
+    CPU_ONLY = "cpu_only"  # models are loaded and none has any VRAM
+    UNKNOWN = "unknown"  # nothing seen yet, or Ollama is not running
+
+
+class OllamaComputeMonitor:
+    """PHX-146 (ADR-326): remembers the last definite placement, warns once.
+
+    An idle Ollama unloads its models, which says nothing about the GPU, so the
+    last definite answer stays until Ollama itself stops answering.
+    """
+
+    def __init__(self, logger: logging.Logger | None = None) -> None:
+        self.state = OllamaCompute.UNKNOWN
+        self._logger = logger or logging.getLogger(__name__)
+
+    def observe(self, report: VramReport, *, running: bool) -> OllamaCompute:
+        if not running:
+            self.state = OllamaCompute.UNKNOWN  # a new Ollama is a new placement
+            return self.state
+        if report.status != "ok" or not report.models:
+            return self.state
+        if any(model.vram_bytes > 0 for model in report.models):
+            seen = OllamaCompute.GPU
+        else:
+            seen = OllamaCompute.CPU_ONLY
+        if seen is OllamaCompute.CPU_ONLY and self.state is not seen:
+            self._logger.warning(
+                "Ollama is running without the GPU: every loaded model is in "
+                "system RAM, so missions will be slow. Quit Ollama from the "
+                "tray and start it again."
+            )
+        self.state = seen
+        return seen
+
+
+async def _no_vram() -> VramReport:
+    return VramReport(status="unavailable")
+
+
 @dataclass(frozen=True)
 class BackendServices:
     """Every service the backend owns; built once per lifespan."""
@@ -423,6 +466,9 @@ class BackendServices:
     knowledge: KnowledgeService  # PHX-110
     observability: MetricsCollector | None = None  # PHX-115
     control_steps: ControlStepRunner | None = None  # PHX-112 (ADR-152)
+    # PHX-146 (ADR-326): the PHX-115 /api/ps probe, shared with readiness.
+    vram_probe: Callable[[], Awaitable[VramReport]] = _no_vram
+    ollama_compute: OllamaComputeMonitor = field(default_factory=OllamaComputeMonitor)
 
 
 @dataclass(frozen=True)
@@ -487,6 +533,8 @@ class PrerequisiteReadiness(_Contract):
 
     ollama: OllamaPrerequisite
     missing_models: tuple[ModelReadiness, ...]
+    # PHX-146 (ADR-326): a warning only; status and missions are unchanged.
+    model_compute: OllamaCompute = OllamaCompute.UNKNOWN
 
 
 class ReadinessResponse(_Contract):
@@ -523,6 +571,7 @@ def ollama_installed() -> bool:
 def prerequisites(
     services: BackendServices,
     statuses: Sequence[ProviderHealthStatus],
+    vram: VramReport,
 ) -> PrerequisiteReadiness:
     running = any(
         provider.provider_id == OLLAMA_PROVIDER_ID
@@ -539,6 +588,7 @@ def prerequisites(
         (record.provider_id, record.model_id)
         for record in services.capability_registry.list_records()
     }
+    compute = services.ollama_compute.observe(vram, running=running)
     return PrerequisiteReadiness(
         ollama=ollama,
         missing_models=tuple(
@@ -546,6 +596,7 @@ def prerequisites(
             for provider_id, model_id in tier_models(services.tier_table)
             if (provider_id, model_id) not in registered
         ),
+        model_compute=compute,
     )
 
 
@@ -992,6 +1043,7 @@ async def open_services(
             knowledge=knowledge,
             observability=observer,
             control_steps=control,
+            vram_probe=vram,
         )
         refresher: asyncio.Task[None] | None = None
         warmer: asyncio.Task[bool] | None = None
@@ -1053,8 +1105,12 @@ async def readiness(
             kaido=None,
             prerequisites=None,  # not checked before the services exist
         )
-    statuses = await asyncio.gather(
-        *(probe_provider(provider, timeout) for provider in services.providers)
+    # PHX-146 (ADR-326): Ollama's placement report, read alongside the probes.
+    statuses, vram = await asyncio.gather(
+        asyncio.gather(
+            *(probe_provider(provider, timeout) for provider in services.providers)
+        ),
+        services.vram_probe(),
     )
     # PHX-108 (ADR-110): a provider that started after PHOENIX gets its tier
     # models registered now, bounded, so readiness reflects them at once.
@@ -1095,7 +1151,7 @@ async def readiness(
         models=models,
         database=DatabaseReadiness(at_head=at_head),
         kaido=kaido,
-        prerequisites=prerequisites(services, statuses),
+        prerequisites=prerequisites(services, statuses, vram),
     )
 
 

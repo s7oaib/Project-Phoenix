@@ -842,6 +842,43 @@ test('PHX-122 readers admit the documented voice, knowledge, readiness and summa
   assert.equal(core.readKaido({ kaido: { engaged: 'yes' } }), undefined);
 });
 
+function computeReady(modelCompute) {
+  return { ...readyBody(), prerequisites: { ollama: 'running', missing_models: [], model_compute: modelCompute } };
+}
+
+test('PHX-146 readModelCompute admits the three documented placements only', () => {
+  for (const value of ['gpu', 'cpu_only', 'unknown']) assert.equal(core.readModelCompute(computeReady(value)), value);
+  for (const bad of [undefined, readyBody(), computeReady('cuda'), computeReady(7), { prerequisites: 'gpu' }]) assert.equal(core.readModelCompute(bad), undefined);
+});
+
+test('PHX-146 the connection bar warns while the model runtime runs CPU-only and polls /ready until the GPU is confirmed', async () => {
+  const intervals = [];
+  const routes = capabilityRoutes({ 'GET /ready': { status: 200, body: computeReady('unknown') } });
+  const transport = mockTransport(routes);
+  const scheduler = { ...manualScheduler(), setInterval(callback) { intervals.push(callback); return 1; } };
+  const store = new core.PhoenixStore(transport, scheduler);
+  await store.start();
+  await scheduler.flush();
+  const bar = () => render(connectedModule.ConnectionBar, { connection: store.getSnapshot().connection, store });
+  const poll = async () => { for (let tick = 0; tick < core.METRICS_POLL_TICKS; tick += 1) intervals[0](); await scheduler.flush(); };
+  const readyCalls = () => transport.calls.filter((call) => call.path === '/ready').length;
+  assert.equal(store.getSnapshot().connection.modelCompute, 'unknown');
+  assert.doesNotMatch(bar(), /compute-banner/);
+  // The warm-up loads the first model after the backend is ready: the next poll sees it.
+  routes['GET /ready'] = { status: 200, body: computeReady('cpu_only') };
+  await poll();
+  assert.match(bar(), /<p class="compute-banner" role="alert">The local model runtime is running without the GPU, so missions will be slow\. Quit it from the system tray, then start it again\.<\/p>/);
+  assert.doesNotMatch(bar(), /kaido-banner/);
+  assert.doesNotMatch(render(connectedModule.ConnectionBar, { connection: { ...store.getSnapshot().connection, backend: { state: 'degraded' } }, store }), /compute-banner/);
+  // The user restarts the runtime onto the GPU: the banner clears and /ready polling stops.
+  routes['GET /ready'] = { status: 200, body: computeReady('gpu') };
+  await poll();
+  assert.doesNotMatch(bar(), /compute-banner/);
+  const settled = readyCalls();
+  await poll();
+  assert.equal(readyCalls(), settled);
+});
+
 test('PHX-122 the mic toggle starts and stops voice; events drive the live state; voice never approves', async () => {
   const { store, transport, scheduler } = await readyStore(capabilityRoutes());
   assert.equal(store.getSnapshot().connection.voice.state, 'off');

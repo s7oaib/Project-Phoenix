@@ -18,6 +18,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -45,10 +46,14 @@ from phoenix.api.launcher import (
     main,
     parse_options,
 )
+from phoenix.api.observability import VramModel, VramReport, probe_ollama_vram
 from phoenix.api.security import LocalApiSecurity
 from phoenix.api.server import (
+    STATE_KEY,
     BackendServices,
     MigrationLockTimeout,
+    OllamaCompute,
+    OllamaComputeMonitor,
     ProviderSet,
     ServerConfig,
     build_server_app,
@@ -178,6 +183,9 @@ class Factory:
 
 def factory(**kwargs: object) -> Factory:
     return Factory(FakeProvider(**kwargs), FakeProvider())  # type: ignore[arg-type]
+
+
+_REAL_SEND = httpx.AsyncClient.send
 
 
 @pytest.fixture(autouse=True)
@@ -340,6 +348,8 @@ def test_ready_when_provider_and_database_are_healthy(settings: AppSettings) -> 
                 {"provider_id": "ollama", "model_id": "qwen3.5:9b"},
                 {"provider_id": "ollama", "model_id": "qwen2.5-coder:7b"},
             ],
+            # PHX-146 (ADR-326): no placement report from a fake provider.
+            "model_compute": "unknown",
         },
     }
 
@@ -367,6 +377,7 @@ def test_prerequisites_report_ollama_not_running_or_not_found(
             {"provider_id": "ollama", "model_id": model}
             for model in ("qwen3.5:4b", "qwen3.5:2b", "qwen3.5:9b", "qwen2.5-coder:7b")
         ],
+        "model_compute": "unknown",
     }
 
 
@@ -381,6 +392,100 @@ def test_degraded_ollama_still_counts_as_running(
     with client_for(app) as client:
         body = client.get("/ready").json()
     assert body["prerequisites"]["ollama"] == "running"
+
+
+def _placement(*vram: int) -> VramReport:
+    return VramReport(
+        status="ok",
+        total_vram_bytes=sum(vram),
+        models=tuple(
+            VramModel(model_id=f"qwen3.5:{i}b", size_bytes=3_000, vram_bytes=v)
+            for i, v in enumerate(vram)
+        ),
+    )
+
+
+def test_ollama_compute_monitor_classifies_and_remembers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """PHX-146 (ADR-326): the /api/ps placement decides; idle keeps the answer."""
+    monitor = OllamaComputeMonitor()
+    idle = VramReport(status="ok")
+    unreadable = VramReport(status="unavailable")
+    assert monitor.observe(idle, running=True) is OllamaCompute.UNKNOWN
+    assert monitor.observe(_placement(0, 0), running=True) is OllamaCompute.CPU_ONLY
+    # Ollama unloads idle models, and a probe can fail: the last answer stays.
+    assert monitor.observe(idle, running=True) is OllamaCompute.CPU_ONLY
+    assert monitor.observe(unreadable, running=True) is OllamaCompute.CPU_ONLY
+    assert monitor.observe(_placement(0), running=True) is OllamaCompute.CPU_ONLY
+    # Any VRAM is the GPU, partial offload (the 9B on a 6 GB card) included.
+    assert monitor.observe(_placement(0, 1_500), running=True) is OllamaCompute.GPU
+    assert monitor.observe(_placement(3_000), running=True) is OllamaCompute.GPU
+    # A stopped Ollama says nothing about the next one's placement.
+    assert monitor.observe(_placement(0), running=False) is OllamaCompute.UNKNOWN
+    assert monitor.observe(idle, running=True) is OllamaCompute.UNKNOWN
+    warnings = [r for r in caplog.records if "without the GPU" in r.getMessage()]
+    assert len(warnings) == 1  # once per change to CPU-only, not per poll
+    assert warnings[0].levelname == "WARNING"
+    assert monitor.observe(_placement(0), running=True) is OllamaCompute.CPU_ONLY
+    warnings = [r for r in caplog.records if "without the GPU" in r.getMessage()]
+    assert len(warnings) == 2  # a new CPU-only start warns again
+
+
+def test_ready_reports_cpu_only_ollama_without_changing_status(
+    settings: AppSettings,
+) -> None:
+    """PHX-146 (ADR-326): a warning only; readiness status stays ready."""
+    fakes = factory()
+    reports = [_placement(0, 0)]
+
+    async def probe() -> VramReport:
+        return reports[-1]
+
+    app = build_server_app(
+        settings, security=SECURITY, config=FAST, provider_factory=fakes
+    )
+    with client_for(app) as client:
+        services = services_of(client)
+        setattr(app.state, STATE_KEY, replace(services, vram_probe=probe))
+        body = client.get("/ready").json()
+        assert body["status"] == "ready"
+        assert body["prerequisites"]["model_compute"] == "cpu_only"
+        reports.append(VramReport(status="ok"))  # idle: models unloaded
+        assert client.get("/ready").json()["prerequisites"]["model_compute"] == (
+            "cpu_only"
+        )
+        reports.append(_placement(2_000))
+        assert client.get("/ready").json()["prerequisites"]["model_compute"] == "gpu"
+        reports.append(_placement(0))
+        fakes.default.status = ProviderHealthStatus.UNAVAILABLE  # Ollama stopped
+        body = client.get("/ready").json()
+        assert body["prerequisites"]["ollama"] != "running"
+        assert body["prerequisites"]["model_compute"] == "unknown"
+
+
+def test_ollama_compute_reads_api_ps_through_a_fake_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PHX-146 (ADR-326): the PHX-115 probe feeds the monitor; no live Ollama."""
+    # The mock transport answers in-process; no socket is opened.
+    monkeypatch.setattr(httpx.AsyncClient, "send", _REAL_SEND)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.url.path == "/api/ps"
+        return httpx.Response(
+            200,
+            json={"models": [{"name": "qwen3.5:4b", "size": 3_200, "size_vram": 0}]},
+        )
+
+    report = asyncio.run(
+        probe_ollama_vram(
+            "http://127.0.0.1:11434", 1.0, transport=httpx.MockTransport(handler)
+        )
+    )
+    assert OllamaComputeMonitor().observe(report, running=True) is (
+        OllamaCompute.CPU_ONLY
+    )
 
 
 def test_ollama_installed_checks_path_then_the_default_location(
