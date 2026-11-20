@@ -2141,8 +2141,8 @@ PHX_141_FIX_PATHS = (
 # verifier checks and document tool request their schema. capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
 # left the expo integration pin, responders.py the PHX-142 pin, triage.py the
 # PHX-140 pin and ollama.py the PHX-130 pin; retrieval_steps.py and provider.py
-# had no pin. All nine are pinned at the PHX-144 narrowing commit.
-PHX_144_COMMIT = "c66d09fce0b4dc75c505dc88f062a28d6470b5d4"
+# had no pin. All nine are pinned at the PHX-144 schema-placement commit.
+PHX_144_COMMIT = "00df9b833dfaadf35cee42a138b57c148e346fda"
 PHX_144_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
