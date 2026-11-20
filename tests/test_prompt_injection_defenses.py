@@ -2153,7 +2153,7 @@ PHX_144_PATHS = (
 )
 # PHX-145 (ADR-325) trims the tool output and candidate LEVI compares:
 # capability_steps.py, control_steps.py and tool_steps.py left the PHX-144 pin.
-PHX_145_COMMIT = "e52549c23814767acb59d3382b71ab34ccee51cd"
+PHX_145_COMMIT = "74cf64e6627060391d6a3d91969fb9de7b632d9d"
 PHX_145_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
