@@ -107,7 +107,21 @@ class ModelBinding:
     record: Callable[[GenerationRecord], None]
 
 
-async def _generate(binding: ModelBinding, role: str, system: str, user: str) -> str:
+async def _generate(
+    binding: ModelBinding,
+    role: str,
+    system: str,
+    user: str,
+    *,
+    contract: type[BaseModel] | None = None,
+    schema: bool = False,
+) -> str:
+    """One model call. PHX-144 (ADR-324): a call whose reply is parsed as JSON passes
+    the contract it is validated against, and sampling is fixed at temperature 0.
+    Only the calls that failed on shape live (verifier checks, the document
+    capability tool request) also send ``schema=True``: the contract's schema goes
+    with the request, since constrained decoding is slow on this hardware. The reply
+    is still checked exactly as before."""
     provider = binding.provider
     request = GenerationRequest(
         model_id=binding.model_id,
@@ -116,6 +130,8 @@ async def _generate(binding: ModelBinding, role: str, system: str, user: str) ->
             ModelMessage(role=MessageRole.USER, text=user),
         ),
         max_output_tokens=binding.max_output_tokens,
+        temperature=None if contract is None else 0.0,
+        response_schema=contract.model_json_schema() if schema and contract else None,
     )
     async with await binding.lifecycle.acquire_heavy(
         provider_id=provider.provider_id,
@@ -314,7 +330,9 @@ class ModelPlanningResponder:
 
     async def propose(self, request: PlanningRequest) -> PlanDraft:
         system = prompts.PLANNING_SYSTEM.format(max_steps=self._max_steps)
-        text = await _generate(self._binding, "planner", system, request.objective)
+        text = await _generate(
+            self._binding, "planner", system, request.objective, contract=_PlanWire
+        )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)
@@ -391,7 +409,9 @@ class ModelStepAssignmentResponder:
             tuple((step.step_id, step.objective) for step in plan.steps),
         )
         wire = parse_json_object(
-            await _generate(self._binding, "assignment", system, user),
+            await _generate(
+                self._binding, "assignment", system, user, contract=_AssignmentsWire
+            ),
             _AssignmentsWire,
         )
         step_ids = [step.step_id for step in plan.steps]
@@ -531,7 +551,15 @@ class ModelVerificationResponder:
             )
         )
         wire = parse_json_object(
-            await _generate(self._binding, "verifier", system, user), _ChecksWire
+            await _generate(
+                self._binding,
+                "verifier",
+                system,
+                user,
+                contract=_ChecksWire,
+                schema=True,
+            ),
+            _ChecksWire,
         )
         if len(wire.checks) > self._max_checks:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)

@@ -1968,7 +1968,7 @@ PHX_128_PATHS: tuple[str, ...] = ()  # control_steps.py moved to the expo pin
 # commit so this commit stays reachable).
 PHX_130_COMMIT = "c41bef4cce5e824a1d2c651c81c8b46b3c15421e"
 # PHX-133 moved six of them to its own pin (below).
-PHX_130_PATHS = ("phoenix/models/ollama.py",)
+PHX_130_PATHS: tuple[str, ...] = ()  # ollama.py: PHX-144 pin
 # PHX-133 (ADR-235 to ADR-239) intentionally changed the event allowlist
 # (desktop.open_app), MissionTrace (quick_answers), the mission service (app
 # grants, clock answers), the missions and permissions routes (label, unbound
@@ -2075,7 +2075,6 @@ PHX_138_PATHS = ("phoenix/agents/mission_events.py",)  # server.py: PHX-140
 PHX_140_COMMIT = "a07a81d0f174d47b8c667eaad597ff09bca60a4a"
 PHX_140_PATHS = (
     "phoenix/agents/runtime.py",
-    "phoenix/agents/triage.py",
     "phoenix/api/missions.py",
     "phoenix/core/config.py",
 )
@@ -2106,10 +2105,6 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
     "apps/desktop/src/adapters/sites.ts",
-    "phoenix/agents/capability_steps.py",
-    "phoenix/agents/control_steps.py",
-    "phoenix/agents/research_steps.py",
-    "phoenix/agents/tool_steps.py",
     "phoenix/api/voice.py",
 )
 # Website designer (ADR-300 to ADR-304) registers the sites and command routers
@@ -2142,16 +2137,31 @@ PHX_141_FIX_PATHS = (
     "phoenix/sites/editor.py",
     "phoenix/sites/spec.py",
 )
+# PHX-144 (ADR-324) gives each JSON-parsed model call temperature 0, and the
+# verifier checks and document capability tool request their schema.
+# capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
+# left the expo integration pin, responders.py the PHX-142 pin, triage.py the
+# PHX-140 pin and ollama.py the PHX-130 pin; retrieval_steps.py and provider.py
+# had no pin. All nine are pinned at the PHX-144 review follow-up commit.
+PHX_144_COMMIT = "d80ab2f329665600e0d3dff06f305766a6070d98"
+PHX_144_PATHS = (
+    "phoenix/agents/capability_steps.py",
+    "phoenix/agents/control_steps.py",
+    "phoenix/agents/research_steps.py",
+    "phoenix/agents/responders.py",
+    "phoenix/agents/retrieval_steps.py",
+    "phoenix/agents/tool_steps.py",
+    "phoenix/agents/triage.py",
+    "phoenix/models/ollama.py",
+    "phoenix/models/provider.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
 # responders.py left the PHX-125b pin; sites/generator.py had no pin. Both are
 # pinned at the PHX-142 commit.
 PHX_142_COMMIT = "c5cfe2491c520ff8da2a5668195c5dcb461c4d6b"
-PHX_142_PATHS = (
-    "phoenix/agents/responders.py",
-    "phoenix/sites/generator.py",
-)
+PHX_142_PATHS = ("phoenix/sites/generator.py",)  # responders.py: PHX-144 pin
 
 
 # PHX UI (ADR-311) intentionally changed proxy.rs (the sites, command and trust routes
@@ -2225,6 +2235,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_SITES_PATHS
         and path not in PHX_141_FORMAT_PATHS
         and path not in PHX_141_FIX_PATHS
+        and path not in PHX_144_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_UI_PATHS
     ]
@@ -2284,6 +2295,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_SITES_COMMIT, path) for path in PHX_SITES_PATHS]
     baselines += [(PHX_141_FORMAT_COMMIT, path) for path in PHX_141_FORMAT_PATHS]
     baselines += [(PHX_141_FIX_COMMIT, path) for path in PHX_141_FIX_PATHS]
+    baselines += [(PHX_144_COMMIT, path) for path in PHX_144_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]

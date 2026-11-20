@@ -350,6 +350,7 @@ class DocumentStepRunner:
                     ),
                 )
             ),
+            contract=_ToolRequestEnvelope,
         )
         wire = parse_json_object(proposal, _ToolRequestEnvelope).tool_request
         try:
@@ -549,7 +550,14 @@ class DocumentVerificationResponder(ModelVerificationResponder):
         return _model_checks(
             request,
             checks,
-            await _generate(self._binding, "document_verifier", system, user),
+            await _generate(
+                self._binding,
+                "document_verifier",
+                system,
+                user,
+                contract=_LenientChecksWire,
+                schema=True,
+            ),
             self._max_checks,
         )
 
@@ -643,6 +651,8 @@ class StepVerificationResponder(ModelVerificationResponder):
                 role,
                 system.format(max_checks=self._max_checks),
                 user,
+                contract=_LenientChecksWire,
+                schema=True,
             ),
             self._max_checks,
         )
@@ -719,7 +729,14 @@ class FinalVerificationResponder(ModelVerificationResponder):
         return _model_checks(
             request,
             checks,
-            await _generate(self._binding, "final_verifier", system, user),
+            await _generate(
+                self._binding,
+                "final_verifier",
+                system,
+                user,
+                contract=_LenientChecksWire,
+                schema=True,
+            ),
             self._max_checks,
         )
 

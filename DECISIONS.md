@@ -7935,3 +7935,43 @@ validation and the same `max_steps` limit; anything still invalid fails with
 the same `not_json` or `schema` code as before. This is parse-only: no prompt
 text changes, and assignment, specialist, tool and LEVI verification replies
 are parsed exactly as before.
+
+## ADR-324 — JSON-parsed model calls send temperature 0; verifier checks and the tool request send their schema
+
+Status: Accepted (owner, 2026-11-20; PHX-144 Q1-Q8 as recommended; Q1 narrowed to (b) by the owner after the live acceptance)
+Date: 2026-11-20
+Ticket: PHX-144
+
+Decision: The 2026-11-20 diagnosis found planned missions losing correct work to
+the shape of the small models' JSON: LEVI's verifier passed the right answer but
+wrote its checks as one object with repeated keys, and the 4B tool-request step
+repeated its object after `</think>`. Every model call whose reply PHOENIX parses
+as JSON now passes, through `_generate(..., contract=...)`, the same wire model it
+is validated against. The request carries that model's JSON schema
+(`GenerationRequest.response_schema`) and temperature 0. `OllamaProvider` sends
+the schema as Ollama's `format` and now declares `supports_structured_output`;
+the Colibri adapter ignores the field, so providers without support behave
+exactly as before (PHX-144 Q3, implemented provider-side, which needs no extra
+capability call per generation). The calls covered are triage, the mission,
+control and research planners, assignment, every verifier check format, the
+document, media, search, control and file tool requests, and the research
+answer. Free-text calls (direct reply, step specialists, answers, KAIDO) are
+unchanged. No prompt text changes. Every reply is still checked exactly as
+before (duplicate keys, schema, length truncation), and a reply that still fails
+keeps today's failure code. PHX-142's plan repair stays as a fallback.
+
+Amendment (owner, 2026-11-20): the first live acceptance
+(`ACCEPTANCE_PHX-144_2026-11-20`) removed the shape failures but showed
+constrained decoding is slow on the RTX 3050 laptop (9B assignment 2.6-3.9 s to
+14-20 s, verifiers 22-24 s to 32-44 s, triage 0.3-0.6 s to 2.4-4.5 s). The schema
+now goes only with the two failure points seen live, through
+`_generate(..., schema=True)`: the verifier check formats (`_ChecksWire`,
+`_LenientChecksWire`) and the document capability tool request in
+`capability_steps.py` (`_DocumentEnvelope`, or `_MediaEnvelope` on the same call),
+the step the 2026-11-20 diagnosis caught repeating its JSON.
+Every other JSON-parsed call keeps its contract and temperature 0 but sends no
+schema. A test pins which calls send it.
+
+Consequence: FYP configuration (2) numbers recorded after this change are not
+comparable with the 2026-10-22 run or with any run under ADR-320 before it; a
+report that uses more than one must say so.

@@ -167,6 +167,11 @@ categories = ["unit", "integration"]
 # (real BenchmarkRunner + ModelLifecycleManager driving a fake Colibri provider)
 
 [[file]]
+path = "tests/test_constrained_json.py"
+categories = ["unit"]
+# PHX-144: constrained JSON output and temperature 0 for JSON-parsed model calls.
+
+[[file]]
 path = "tests/test_demo_rehearsal.py"
 categories = ["unit", "integration", "end_to_end", "permissions", "prompt_injection"]
 # PHX-093 demo rehearsal (scripts/demo_rehearsal.py) against the real composition root in process
