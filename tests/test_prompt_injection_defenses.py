@@ -1948,9 +1948,8 @@ PHX_126_PATHS: tuple[str, ...] = ()
 # PHX-125a and PHX-126 (capability_steps.py carries PHX-126 too; the PR must
 # merge with a merge commit so this commit stays reachable).
 PHX_125B_COMMIT = "1071c4fefb15ff1410d972e23c1507ae11de975b"
-PHX_125B_PATHS = (  # capability_steps.py and tool_steps.py moved to the expo pin
-    "phoenix/agents/prompts.py",  # responders.py moved to the PHX-142 pin
-)
+# prompts.py moved to the PHX-148 pin; the rest moved earlier.
+PHX_125B_PATHS: tuple[str, ...] = ()
 # PHX-128 (ADR-210; owner-approved 2026-10-22) intentionally changed
 # control_steps.py (the performed-action LEVI check) and runtime.py (offering
 # it); control_steps.py left the PHX-125b block and runtime.py the PHX-125a
@@ -2142,10 +2141,9 @@ PHX_141_FIX_PATHS = (
 # capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
 # left the expo integration pin, responders.py the PHX-142 pin, triage.py the
 # PHX-140 pin and ollama.py the PHX-130 pin; retrieval_steps.py and provider.py
-# had no pin. The six left here are pinned at the PHX-144 review follow-up commit.
+# had no pin. The ones left here are pinned at the PHX-144 review follow-up commit.
 PHX_144_COMMIT = "d80ab2f329665600e0d3dff06f305766a6070d98"
 PHX_144_PATHS = (
-    "phoenix/agents/research_steps.py",
     "phoenix/agents/responders.py",
     "phoenix/agents/retrieval_steps.py",
     "phoenix/agents/triage.py",
@@ -2156,9 +2154,18 @@ PHX_144_PATHS = (
 # capability_steps.py, control_steps.py and tool_steps.py left the PHX-144 pin.
 PHX_145_COMMIT = "74cf64e6627060391d6a3d91969fb9de7b632d9d"
 PHX_145_PATHS = (
-    "phoenix/agents/capability_steps.py",
     "phoenix/agents/control_steps.py",
     "phoenix/agents/tool_steps.py",
+)
+# PHX-148 (ADR-328) adds the v8 create and quote rules and the created-file
+# preview: prompts.py left the PHX-125b pin, research_steps.py the PHX-144 pin,
+# capability_steps.py the PHX-145 pin; document_files.py had no pin.
+PHX_148_COMMIT = "25413db54b0630bd80510599a6e6c09b45f411cc"
+PHX_148_PATHS = (
+    "phoenix/agents/capability_steps.py",
+    "phoenix/agents/prompts.py",
+    "phoenix/agents/research_steps.py",
+    "phoenix/tools/document_files.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
@@ -2242,6 +2249,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_141_FIX_PATHS
         and path not in PHX_144_PATHS
         and path not in PHX_145_PATHS
+        and path not in PHX_148_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_UI_PATHS
     ]
@@ -2303,6 +2311,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_141_FIX_COMMIT, path) for path in PHX_141_FIX_PATHS]
     baselines += [(PHX_144_COMMIT, path) for path in PHX_144_PATHS]
     baselines += [(PHX_145_COMMIT, path) for path in PHX_145_PATHS]
+    baselines += [(PHX_148_COMMIT, path) for path in PHX_148_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
