@@ -2157,10 +2157,10 @@ PHX_145_PATHS = (
     "phoenix/agents/control_steps.py",
     "phoenix/agents/tool_steps.py",
 )
-# PHX-148 (ADR-328) adds the v8 create and quote rules and the created-file
+# PHX-148 (ADR-328) adds the D2 create retry, D4 title quotes and the created-file
 # preview: prompts.py left the PHX-125b pin, research_steps.py the PHX-144 pin,
 # capability_steps.py the PHX-145 pin; document_files.py had no pin.
-PHX_148_COMMIT = "25413db54b0630bd80510599a6e6c09b45f411cc"
+PHX_148_COMMIT = "08d86a267879cf0d937768c7bab39033e62b53db"
 PHX_148_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/prompts.py",
