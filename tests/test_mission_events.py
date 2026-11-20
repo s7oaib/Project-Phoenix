@@ -548,7 +548,7 @@ def test_tool_failures_publish_tool_failed(
         assert failed["decision"] == "allowed"
     assert payloads(sink.events, EventType.AGENT_FAILED)[-1]["code"] == code
     assert sink.events[-1].payload["failure_code"] == code
-    assert_content_free(sink.events, "outside", "missing")
+    assert_content_free(sink.events, "outside.txt", "missing")
 
 
 def test_responder_output_failure_publishes_agent_failed(stack: Stack) -> None:

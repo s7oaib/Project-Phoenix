@@ -50,6 +50,8 @@ def test_trust_allows_the_path_but_the_file_tool_refuses_it(home: Path) -> None:
     doc = home / "Documents" / "x.txt"
     assert TRUST.path_allowed(str(doc))  # the permission layer is wide
     for path in _outside(home):
+        if path.startswith("~"):  # a plain workspace folder named "~" is legal
+            continue
         with pytest.raises(ValidationError):
             FilesystemCall(operation=FilesystemOperation.READ_TEXT, relative_path=path)
 
