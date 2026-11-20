@@ -227,9 +227,9 @@ _Item = tuple[str, UntrustedContentOrigin, str, str, str]
 
 
 def _trimmed(item: _Item) -> _Item:
-    """PHX-145: LEVI compares the tool output and candidate without surrounding
-    whitespace, so a file's final newline cannot fail a correct answer. Text that
-    is only whitespace is left as it is."""
+    """PHX-145: a step's tool output (for its answer turn and LEVI alike) and the
+    candidate LEVI judges lose surrounding whitespace, so a file's final newline
+    cannot fail a correct answer. Text that is only whitespace is left as it is."""
     identity, origin, source, field, text = item
     return identity, origin, source, field, text.strip() or text
 
@@ -478,12 +478,14 @@ class DocumentStepRunner:
 
 def _tool_output_item(call: FilesystemCall, field: str, text: str) -> _Item:
     """The one guarded TOOL_OUTPUT item, identical for the answer turn and LEVI."""
-    return (
-        prompts.TOOL_OUTPUT_ITEM,
-        UntrustedContentOrigin.TOOL_OUTPUT,
-        call.call_id,
-        field,
-        text,
+    return _trimmed(
+        (
+            prompts.TOOL_OUTPUT_ITEM,
+            UntrustedContentOrigin.TOOL_OUTPUT,
+            call.call_id,
+            field,
+            text,
+        )
     )
 
 
@@ -543,7 +545,7 @@ class DocumentVerificationResponder(ModelVerificationResponder):
                             "output",
                             request.objective,
                         ),
-                        _trimmed(_tool_output_item(self._evidence.call, field, text)),
+                        _tool_output_item(self._evidence.call, field, text),
                         _trimmed(
                             (
                                 prompts.CANDIDATE_ITEM,

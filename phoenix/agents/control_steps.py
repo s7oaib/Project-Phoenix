@@ -1515,12 +1515,14 @@ def _observed(result: _Result) -> dict[str, object]:
 
 def _output_item(evidence: ControlEvidence) -> _Item:
     """The one guarded TOOL_OUTPUT item, identical for the answer turn and LEVI."""
-    return (
-        prompts.TOOL_OUTPUT_ITEM,
-        UntrustedContentOrigin.TOOL_OUTPUT,
-        evidence.source_id,
-        "output",
-        evidence.text,
+    return _trimmed(
+        (
+            prompts.TOOL_OUTPUT_ITEM,
+            UntrustedContentOrigin.TOOL_OUTPUT,
+            evidence.source_id,
+            "output",
+            evidence.text,
+        )
     )
 
 
@@ -1658,7 +1660,7 @@ class ControlVerificationResponder(ModelVerificationResponder):
                             "output",
                             request.objective,
                         ),
-                        _trimmed(_output_item(self._evidence)),
+                        _output_item(self._evidence),
                         _trimmed(
                             (
                                 prompts.CANDIDATE_ITEM,
