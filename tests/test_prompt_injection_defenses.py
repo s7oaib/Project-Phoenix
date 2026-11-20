@@ -2021,7 +2021,6 @@ PHX_TRUST_PATHS = ("phoenix/tools/filesystem.py",)
 PHX_131_COMMIT = "3f7bc22e6550eb08c214158f0a2554fbb8764927"
 PHX_131_PATHS = (
     "alembic/versions/0010_triage_rule.py",
-    "apps/desktop/src/adapters/ConnectedApp.tsx",
     "phoenix/api/routes/schemas.py",
     "phoenix/persistence/missions.py",
 )
@@ -2065,7 +2064,7 @@ PHX_135_136_PATHS: tuple[str, ...] = ()  # moved to the PHX-140 pin
 # both left the PHX-135 pin and stay pinned at the PHX-138 implementation
 # commit.
 PHX_138_COMMIT = "bc87fb14d367e2ede573e65b9d9540394dc78655"
-PHX_138_PATHS = ("phoenix/agents/mission_events.py",)  # server.py: PHX-140
+PHX_138_PATHS: tuple[str, ...] = ()  # mission_events.py: PHX-147; server.py: PHX-140
 # PHX-140 (ADR-264 to ADR-268; owner approved feature 2026-10-23)
 # intentionally changed runtime.py (guarded conversation context, research
 # rule), triage.py (rule_wants_research), api/missions.py (context, last
@@ -2074,7 +2073,6 @@ PHX_138_PATHS = ("phoenix/agents/mission_events.py",)  # server.py: PHX-140
 # implementation commit. triage.py also left the PHX-131 block.
 PHX_140_COMMIT = "a07a81d0f174d47b8c667eaad597ff09bca60a4a"
 PHX_140_PATHS = (
-    "phoenix/agents/runtime.py",
     "phoenix/api/missions.py",
     "phoenix/core/config.py",
 )
@@ -2155,9 +2153,18 @@ PHX_144_PATHS = (
 # PHX-145 (ADR-325) trims the tool output and candidate LEVI compares:
 # capability_steps.py, control_steps.py and tool_steps.py left the PHX-144 pin.
 PHX_145_COMMIT = "74cf64e6627060391d6a3d91969fb9de7b632d9d"
-PHX_145_PATHS = (
+PHX_145_PATHS = ("phoenix/agents/control_steps.py",)
+# PHX-147 (ADR-327) added the stable mission code outside_workspace: tool_steps.py
+# (the check and ToolStepOutsideWorkspace), capability_steps.py (same check),
+# runtime.py (the code), mission_events.py (the allowlist) and ConnectedApp.tsx
+# (the mission line). They left the PHX-145, PHX-140, PHX-138 and PHX-131 pins
+# and stay pinned at the PHX-147 implementation commit (merge with a merge commit).
+PHX_147_COMMIT = "9333512b46c0f2b4056552ddaa8136c8ed666a87"
+PHX_147_PATHS = (
+    "apps/desktop/src/adapters/ConnectedApp.tsx",
     "phoenix/agents/capability_steps.py",
-    "phoenix/agents/control_steps.py",
+    "phoenix/agents/mission_events.py",
+    "phoenix/agents/runtime.py",
     "phoenix/agents/tool_steps.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
@@ -2243,6 +2250,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_144_PATHS
         and path not in PHX_145_PATHS
         and path not in PHX_142_PATHS
+        and path not in PHX_147_PATHS
         and path not in PHX_UI_PATHS
     ]
     baselines = [("origin/main", path) for path in protected]
@@ -2304,6 +2312,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_144_COMMIT, path) for path in PHX_144_PATHS]
     baselines += [(PHX_145_COMMIT, path) for path in PHX_145_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
+    baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
     baselines += [(PHX_UI_COMMIT, path) for path in PHX_UI_PATHS]
     pinned = [path for _, path in baselines]
     assert len(pinned) == len(set(pinned))  # exactly one baseline per path
