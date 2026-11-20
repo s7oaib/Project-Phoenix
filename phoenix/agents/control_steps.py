@@ -84,6 +84,7 @@ from phoenix.agents.tool_steps import (
     ToolStepRejected,
     _guarded,
     _Item,
+    _LenientChecksWire,
     _model_checks,
 )
 from phoenix.agents.verifier import (
@@ -781,6 +782,7 @@ class ControlStepRunner:
                     ),
                 )
             ),
+            contract=_ControlEnvelope,
         )
         wire = parse_json_object(proposal, _ControlEnvelope).control_request
         if len(wire.actions) > MAX_CONTROL_ACTIONS:
@@ -1532,7 +1534,9 @@ class ControlPlanningResponder:
         system = control_prompts.CONTROL_PLANNING_SYSTEM.format(
             max_steps=self._max_steps
         )
-        text = await _generate(self._binding, "planner", system, request.objective)
+        text = await _generate(
+            self._binding, "planner", system, request.objective, contract=_PlanWire
+        )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)
@@ -1578,7 +1582,9 @@ class ControlAssignmentResponder:
             tuple((step.step_id, step.objective) for step in plan.steps),
         )
         wire = parse_json_object(
-            await _generate(self._binding, "assignment", system, user),
+            await _generate(
+                self._binding, "assignment", system, user, contract=_AssignmentsWire
+            ),
             _AssignmentsWire,
         )
         step_ids = [step.step_id for step in plan.steps]
@@ -1673,6 +1679,7 @@ class ControlVerificationResponder(ModelVerificationResponder):
                     max_checks=self._max_checks
                 ),
                 user,
+                contract=_LenientChecksWire,
             ),
             self._max_checks,
         )

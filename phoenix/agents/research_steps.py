@@ -273,7 +273,9 @@ class ResearchPlanningResponder:
 
     async def propose(self, request: PlanningRequest) -> PlanDraft:
         system = self.SYSTEM.format(max_steps=self._max_steps)
-        text = await _generate(self._binding, self.ROLE, system, request.objective)
+        text = await _generate(
+            self._binding, self.ROLE, system, request.objective, contract=_PlanWire
+        )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)
@@ -403,6 +405,7 @@ class ResearchStepRunner:
                     ),
                 )
             ),
+            contract=_SearchEnvelope,
         )
         wire = parse_json_object(proposal, _SearchEnvelope).search_request
         try:
@@ -504,6 +507,7 @@ class ResearchStepRunner:
                     ),
                 )
             ),
+            contract=_AnswerWire,
         )
         parsed = parse_json_object(answer, _AnswerWire)
         titles = {source.url: source.title for source in result.sources}

@@ -71,6 +71,7 @@ from phoenix.agents.tool_steps import (
     ToolStepRejected,
     _guarded,
     _Item,
+    _LenientChecksWire,
     _model_checks,
     _rendered,
     _tool_output_item,
@@ -747,6 +748,11 @@ class CapabilityStepRunner:
                     ),
                 )
             ),
+            contract=(
+                _DocumentEnvelope
+                if domain == RoutingDomain.DOCUMENTS
+                else _MediaEnvelope
+            ),
         )
         try:
             if domain == RoutingDomain.DOCUMENTS:
@@ -1133,7 +1139,13 @@ class CapabilityVerificationResponder(ModelVerificationResponder):
         return _model_checks(
             request,
             checks,
-            await _generate(self._binding, "capability_verifier", system, user),
+            await _generate(
+                self._binding,
+                "capability_verifier",
+                system,
+                user,
+                contract=_LenientChecksWire,
+            ),
             self._max_checks,
         )
 

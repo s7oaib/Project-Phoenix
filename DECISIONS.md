@@ -7935,3 +7935,31 @@ validation and the same `max_steps` limit; anything still invalid fails with
 the same `not_json` or `schema` code as before. This is parse-only: no prompt
 text changes, and assignment, specialist, tool and LEVI verification replies
 are parsed exactly as before.
+
+## ADR-324 — JSON-parsed model calls send their schema and temperature 0
+
+Status: Accepted (owner, 2026-11-20; PHX-144 Q1-Q8 as recommended)
+Date: 2026-11-20
+Ticket: PHX-144
+
+Decision: The 2026-11-20 diagnosis found planned missions losing correct work to
+the shape of the small models' JSON: LEVI's verifier passed the right answer but
+wrote its checks as one object with repeated keys, and the 4B tool-request step
+repeated its object after `</think>`. Every model call whose reply PHOENIX parses
+as JSON now passes, through `_generate(..., contract=...)`, the same wire model it
+is validated against. The request carries that model's JSON schema
+(`GenerationRequest.response_schema`) and temperature 0. `OllamaProvider` sends
+the schema as Ollama's `format` and now declares `supports_structured_output`;
+the Colibri adapter ignores the field, so providers without support behave
+exactly as before (PHX-144 Q3, implemented provider-side, which needs no extra
+capability call per generation). The calls covered are triage, the mission,
+control and research planners, assignment, every verifier check format, the
+document, media, search, control and file tool requests, and the research
+answer. Free-text calls (direct reply, step specialists, answers, KAIDO) are
+unchanged. No prompt text changes. Every reply is still checked exactly as
+before (duplicate keys, schema, length truncation), and a reply that still fails
+keeps today's failure code. PHX-142's plan repair stays as a fallback.
+
+Consequence: FYP configuration (2) numbers recorded after this change are not
+comparable with the 2026-10-22 run or with any run under ADR-320 before it; a
+report that uses more than one must say so.

@@ -91,7 +91,11 @@ class ModelTriageResponder:
 
     async def classify(self, request: PhoenixRequest) -> OrchestrationPath:
         text = await _generate(
-            self._binding, TRIAGE_ROLE, prompts.TRIAGE_SYSTEM, request.text
+            self._binding,
+            TRIAGE_ROLE,
+            prompts.TRIAGE_SYSTEM,
+            request.text,
+            contract=_TriageWire,
         )
         return OrchestrationPath(parse_json_object(text, _TriageWire).path)
 

@@ -59,6 +59,7 @@ from phoenix.agents.tool_steps import (
     ToolStepRejected,
     _guarded,
     _Item,
+    _LenientChecksWire,
     _model_checks,
 )
 from phoenix.agents.verifier import (
@@ -748,6 +749,7 @@ class KnowledgeVerificationResponder(ModelVerificationResponder):
                     max_checks=self._max_checks
                 ),
                 user,
+                contract=_LenientChecksWire,
             ),
             self._max_checks,
         )
