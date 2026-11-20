@@ -2138,7 +2138,8 @@ PHX_141_FIX_PATHS = (
     "phoenix/sites/spec.py",
 )
 # PHX-144 (ADR-324) gives each JSON-parsed model call temperature 0, and the
-# verifier checks and document tool request their schema. capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
+# verifier checks and document capability tool request their schema.
+# capability_steps.py, control_steps.py, research_steps.py and tool_steps.py
 # left the expo integration pin, responders.py the PHX-142 pin, triage.py the
 # PHX-140 pin and ollama.py the PHX-130 pin; retrieval_steps.py and provider.py
 # had no pin. All nine are pinned at the PHX-144 schema-placement commit.
