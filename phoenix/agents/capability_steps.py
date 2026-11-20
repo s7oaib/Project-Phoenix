@@ -753,6 +753,7 @@ class CapabilityStepRunner:
                 if domain == RoutingDomain.DOCUMENTS
                 else _MediaEnvelope
             ),
+            schema=True,
         )
         try:
             if domain == RoutingDomain.DOCUMENTS:

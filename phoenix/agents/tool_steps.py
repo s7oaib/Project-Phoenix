@@ -351,7 +351,6 @@ class DocumentStepRunner:
                 )
             ),
             contract=_ToolRequestEnvelope,
-            schema=True,
         )
         wire = parse_json_object(proposal, _ToolRequestEnvelope).tool_request
         try:

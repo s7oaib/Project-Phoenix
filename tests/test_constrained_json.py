@@ -1,7 +1,7 @@
 """PHX-144 (ADR-324): every model call whose reply is parsed as JSON sends
-temperature 0; only the verifier checks and the document tool request also send
-their reply's schema; free-text calls send neither; the reply is still checked
-exactly as before."""
+temperature 0; only the verifier checks and the document capability tool request
+also send their reply's schema; free-text calls send neither; the reply is still
+checked exactly as before."""
 
 import ast
 import asyncio
@@ -201,7 +201,7 @@ LENIENT = "_LenientChecksWire"
 # Calls that also send their schema: the two shape failures seen live.
 CONSTRAINED = {
     ("responders.py", "'verifier'"),
-    ("tool_steps.py", "'document_specialist'"),
+    ("capability_steps.py", "role"),  # the document/media tool request
     ("tool_steps.py", "'document_verifier'"),
     ("tool_steps.py", "role"),
     ("tool_steps.py", "'final_verifier'"),
@@ -249,6 +249,6 @@ def test_every_json_call_passes_its_contract_and_free_text_calls_do_not() -> Non
     assert all(calls[key] == (None, False) for key in FREE_TEXT)
 
 
-def test_only_the_verifier_checks_and_document_tool_request_send_a_schema() -> None:
+def test_only_the_verifier_checks_and_capability_tool_request_send_a_schema() -> None:
     calls = _calls()
     assert {key for key, (_, schema) in calls.items() if schema} == CONSTRAINED

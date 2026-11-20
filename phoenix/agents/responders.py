@@ -118,8 +118,8 @@ async def _generate(
 ) -> str:
     """One model call. PHX-144 (ADR-324): a call whose reply is parsed as JSON passes
     the contract it is validated against, and sampling is fixed at temperature 0.
-    Only the calls that failed on shape live (verifier checks, the document tool
-    request) also send ``schema=True``: the contract's schema goes with the request,
+    Only the calls that failed on shape live (verifier checks, the document
+    capability tool request) also send ``schema=True``: the contract's schema goes with the request,
     since constrained decoding is slow on this hardware. The reply is still checked
     exactly as before."""
     provider = binding.provider

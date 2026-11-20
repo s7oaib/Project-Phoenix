@@ -7966,7 +7966,9 @@ constrained decoding is slow on the RTX 3050 laptop (9B assignment 2.6-3.9 s to
 14-20 s, verifiers 22-24 s to 32-44 s, triage 0.3-0.6 s to 2.4-4.5 s). The schema
 now goes only with the two failure points seen live, through
 `_generate(..., schema=True)`: the verifier check formats (`_ChecksWire`,
-`_LenientChecksWire`) and the document tool request (`_ToolRequestEnvelope`).
+`_LenientChecksWire`) and the document capability tool request in
+`capability_steps.py` (`_DocumentEnvelope`, or `_MediaEnvelope` on the same call),
+the step the 2026-11-20 diagnosis caught repeating its JSON.
 Every other JSON-parsed call keeps its contract and temperature 0 but sends no
 schema. A test pins which calls send it.
 
