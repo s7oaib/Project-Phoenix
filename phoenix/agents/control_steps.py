@@ -86,6 +86,7 @@ from phoenix.agents.tool_steps import (
     _Item,
     _LenientChecksWire,
     _model_checks,
+    _trimmed,
 )
 from phoenix.agents.verifier import (
     VerificationCheck,
@@ -1657,13 +1658,15 @@ class ControlVerificationResponder(ModelVerificationResponder):
                             "output",
                             request.objective,
                         ),
-                        _output_item(self._evidence),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(_output_item(self._evidence)),
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),

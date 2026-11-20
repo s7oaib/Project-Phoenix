@@ -182,6 +182,11 @@ categories = ["unit", "integration", "end_to_end", "permissions", "prompt_inject
 # prompt_injection: test_demo8_levi_rejects_the_injected_answer
 
 [[file]]
+path = "tests/test_levi_whitespace.py"
+categories = ["unit"]
+# PHX-145: LEVI compares tool output and candidate without surrounding whitespace.
+
+[[file]]
 path = "tests/test_open_app_store_apps.py"
 categories = ["unit"]
 # PHX-137; mapped as unit only until its other categories are evidenced per test.

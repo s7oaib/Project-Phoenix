@@ -7975,3 +7975,23 @@ schema. A test pins which calls send it.
 Consequence: FYP configuration (2) numbers recorded after this change are not
 comparable with the 2026-10-22 run or with any run under ADR-320 before it; a
 report that uses more than one must say so.
+
+## ADR-325 — LEVI compares tool output and candidate without surrounding whitespace
+
+Status: Accepted (owner, 2026-11-21: "strip both texts first")
+Date: 2026-11-21
+Ticket: PHX-145
+
+Decision: The 2026-11-21 GPU acceptance of PHX-144 captured LEVI's document
+verifier failing a correct venue answer: the tool output was the file's text
+ending in a newline, the candidate was the same text without it, and LEVI
+judged that the candidate "must match the tool output exactly, including line
+endings". The three verifiers that judge a candidate against a step's tool output
+(document, capability and control) now pass both guarded items through
+`tool_steps._trimmed`, which strips surrounding whitespace; text that is only
+whitespace is left as it is. Only LEVI's view changes: the answer turn, the
+deterministic checks, final grounding and the recorded hashes see the same text
+as before. No prompt text changes.
+
+Consequence: like ADR-324, FYP configuration (2) numbers recorded after this
+change are not comparable with earlier runs.

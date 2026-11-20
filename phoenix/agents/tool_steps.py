@@ -226,6 +226,14 @@ class _ToolRequestEnvelope(_WireModel):
 _Item = tuple[str, UntrustedContentOrigin, str, str, str]
 
 
+def _trimmed(item: _Item) -> _Item:
+    """PHX-145: LEVI compares the tool output and candidate without surrounding
+    whitespace, so a file's final newline cannot fail a correct answer. Text that
+    is only whitespace is left as it is."""
+    identity, origin, source, field, text = item
+    return identity, origin, source, field, text.strip() or text
+
+
 def _guarded(
     guard: PromptInjectionGuard, boundary_id: str, task: str, items: Sequence[_Item]
 ) -> str:
@@ -535,13 +543,15 @@ class DocumentVerificationResponder(ModelVerificationResponder):
                             "output",
                             request.objective,
                         ),
-                        _tool_output_item(self._evidence.call, field, text),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(_tool_output_item(self._evidence.call, field, text)),
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),

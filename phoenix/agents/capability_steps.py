@@ -75,6 +75,7 @@ from phoenix.agents.tool_steps import (
     _model_checks,
     _rendered,
     _tool_output_item,
+    _trimmed,
     document_grants,
 )
 from phoenix.agents.verifier import (
@@ -1125,13 +1126,15 @@ class CapabilityVerificationResponder(ModelVerificationResponder):
                             "output",
                             request.objective,
                         ),
-                        _issued_item(self._evidence),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(_issued_item(self._evidence)),
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),
