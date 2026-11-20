@@ -472,13 +472,15 @@ class CapabilityStepRunner:
                 prompts.DOCUMENT_OPERATION_LINES[operation]
                 for operation in self._document_operations()
             )
-            return (
-                "document_capability",
-                prompts.DOCUMENT_CAPABILITY_SYSTEM.replace(
-                    prompts.OPERATIONS_PLACEHOLDER, lines
-                ),
-                prompts.DOCUMENT_CAPABILITY_TASK,
+            # PHX-148 (v8, ADR-328): create_document is always offered here.
+            system = prompts.DOCUMENT_CAPABILITY_SYSTEM.replace(
+                prompts.OPERATIONS_PLACEHOLDER, lines
+            ).replace(
+                prompts.REPLY_LINE,
+                f"{prompts.DOCUMENT_CREATE_RULE}\n{prompts.REPLY_LINE}",
+                1,
             )
+            return ("document_capability", system, prompts.DOCUMENT_CAPABILITY_TASK)
         services = [
             prompts.MEDIA_SERVICE_LINES[name]
             for name, tool in (

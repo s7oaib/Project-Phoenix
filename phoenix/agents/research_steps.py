@@ -495,7 +495,12 @@ class ResearchStepRunner:
         answer = await _generate(
             binding,
             "research_answer",
-            prompts.RESEARCH_ANSWER_SYSTEM,
+            # PHX-148 (v8, ADR-328).
+            prompts.RESEARCH_ANSWER_SYSTEM.replace(
+                prompts.REPLY_LINE,
+                f"{prompts.RESEARCH_QUOTE_RULE}\n{prompts.REPLY_LINE}",
+                1,
+            ),
             "\n\n".join(
                 (
                     *fixed,

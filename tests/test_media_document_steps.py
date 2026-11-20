@@ -35,6 +35,7 @@ from phoenix.agents.capability_steps import (
     CAPABILITY_TOOL_IDS,
     MEDIA_TOOL_REASON,
     CapabilityCallRecord,
+    CapabilityStepRunner,
     CapabilityTools,
     capability_grants,
 )
@@ -92,8 +93,10 @@ from phoenix.security.permissions import (
 )
 from phoenix.security.secrets import SecretMaterial, SecretReference
 from phoenix.tools.document_files import (
+    PREVIEW_CHARS,
     DocumentFileCall,
     DocumentFileErrorCode,
+    DocumentFileFormat,
     DocumentFileInputError,
     DocumentFileOperation,
     DocumentFileResult,
@@ -1561,7 +1564,7 @@ def test_document_tool_requires_canonical_registry(stack: Stack) -> None:
 def test_capability_prompts_are_part_of_v5() -> None:
     # PHX-120 (ADR-160): the approved draft moved verbatim into prompts.py
     # (unchanged in PHX-121's v6, hash-pinned in test_phoenix_runtime.py).
-    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v7"
+    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v8"  # PHX-148
     for name in (
         "DOCUMENT_CAPABILITY_SYSTEM",
         "DOCUMENT_CAPABILITY_ANSWER_SYSTEM",
@@ -1883,3 +1886,52 @@ def test_v7_read_rule_is_not_rendered_for_a_create(stack: Stack) -> None:
     assert stack.provider.system("document_capability_answer") == (
         prompts.DOCUMENT_CAPABILITY_ANSWER_SYSTEM
     )
+
+
+# ---- PHX-148 (ADR-328): audit fixes D2 (create rule), D4 (quote rule) and E3
+# (a bounded preview of the text a created file holds).
+
+from tests.test_final_grounding import guard  # noqa: E402
+from tests.test_phoenix_runtime import V8_PROMPT_SHA256, digest_of  # noqa: E402
+
+
+def test_phx148_v8_rules_are_pinned_and_sit_before_the_reply_line() -> None:
+    for name, digest in V8_PROMPT_SHA256.items():
+        assert digest_of(getattr(prompts, name)) == digest, name
+    for system in (prompts.DOCUMENT_CAPABILITY_SYSTEM, prompts.RESEARCH_ANSWER_SYSTEM):
+        assert system.count(prompts.REPLY_LINE) == 1
+
+
+def test_document_step_system_carries_the_create_rule(stack: Stack) -> None:
+    runner = CapabilityStepRunner(
+        CapabilityTools(documents=stack.documents()),
+        guard(),
+        filesystem=None,
+        max_read_bytes=1000,
+    )
+    _, system, _ = runner._system(RoutingDomain.DOCUMENTS)
+    assert f"{prompts.DOCUMENT_CREATE_RULE}\n{prompts.REPLY_LINE}" in system
+    assert prompts.OPERATIONS_PLACEHOLDER not in system
+
+
+@pytest.mark.parametrize("name", ["out/summary.md", "out/summary.docx", "out/t.csv"])
+def test_create_output_previews_the_text_written(stack: Stack, name: str) -> None:
+    tool = stack.documents()
+    result = execute(tool, create_call(name), (stack.document_grant("create", name),))
+    assert result.output is not None
+    preview = str(result.output["preview"])
+    if result.output["format"] == DocumentFileFormat.CSV.value:
+        assert preview.startswith("name,value")
+    else:
+        assert "Summary" in preview and "PELICAN-7 is on track." in preview
+
+
+def test_preview_is_bounded(stack: Stack) -> None:
+    tool = stack.documents()
+    long = "x" * (PREVIEW_CHARS * 3)
+    call = create_call(
+        "out/long.md", sections=({"heading": "H", "paragraphs": (long,)},)
+    )
+    result = execute(tool, call, (stack.document_grant("create", "out/long.md"),))
+    assert result.output is not None
+    assert len(str(result.output["preview"])) == PREVIEW_CHARS
