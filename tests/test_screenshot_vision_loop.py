@@ -1842,6 +1842,9 @@ def test_no_action_persistence_or_dependency_change() -> None:
             "apps",
             "phoenix/api",
             "phoenix/models/provider.py",
+            # PHX-144 (ADR-324) adds GenerationRequest.response_schema; provider.py
+            # is hash-pinned (PHX_144_PATHS in test_prompt_injection_defenses.py).
+            ":(exclude)phoenix/models/provider.py",
             "phoenix/models/colibri.py",
             "phoenix/models/registry.py",
             "phoenix/tools/windows_ui.py",
@@ -1972,14 +1975,14 @@ def test_no_action_persistence_or_dependency_change() -> None:
         ],
         cwd=ROOT,
     )
-    # PHX-017 (ADR-080) and PHX-130 (ADR-222, keep_alive) intentionally changed
-    # ollama.py; it stays pinned, at the PHX-130 implementation commit (the same
-    # baseline as test_prompt_injection_defenses.py).
+    # PHX-017 (ADR-080), PHX-130 (ADR-222, keep_alive) and PHX-144 (ADR-324,
+    # format) intentionally changed ollama.py; it stays pinned, at the PHX-144
+    # implementation commit (the same baseline as test_prompt_injection_defenses.py).
     assert not subprocess.check_output(
         [
             "git",
             "diff",
-            "c41bef4cce5e824a1d2c651c81c8b46b3c15421e",
+            "6e4027ff03c26cb76384f6e39465e786ca88860b",
             "--",
             "phoenix/models/ollama.py",
         ],

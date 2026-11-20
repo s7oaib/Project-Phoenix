@@ -84,7 +84,9 @@ from phoenix.agents.tool_steps import (
     ToolStepRejected,
     _guarded,
     _Item,
+    _LenientChecksWire,
     _model_checks,
+    _trimmed,
 )
 from phoenix.agents.verifier import (
     VerificationCheck,
@@ -781,6 +783,7 @@ class ControlStepRunner:
                     ),
                 )
             ),
+            contract=_ControlEnvelope,
         )
         wire = parse_json_object(proposal, _ControlEnvelope).control_request
         if len(wire.actions) > MAX_CONTROL_ACTIONS:
@@ -1512,12 +1515,14 @@ def _observed(result: _Result) -> dict[str, object]:
 
 def _output_item(evidence: ControlEvidence) -> _Item:
     """The one guarded TOOL_OUTPUT item, identical for the answer turn and LEVI."""
-    return (
-        prompts.TOOL_OUTPUT_ITEM,
-        UntrustedContentOrigin.TOOL_OUTPUT,
-        evidence.source_id,
-        "output",
-        evidence.text,
+    return _trimmed(
+        (
+            prompts.TOOL_OUTPUT_ITEM,
+            UntrustedContentOrigin.TOOL_OUTPUT,
+            evidence.source_id,
+            "output",
+            evidence.text,
+        )
     )
 
 
@@ -1532,7 +1537,9 @@ class ControlPlanningResponder:
         system = control_prompts.CONTROL_PLANNING_SYSTEM.format(
             max_steps=self._max_steps
         )
-        text = await _generate(self._binding, "planner", system, request.objective)
+        text = await _generate(
+            self._binding, "planner", system, request.objective, contract=_PlanWire
+        )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)
@@ -1578,7 +1585,9 @@ class ControlAssignmentResponder:
             tuple((step.step_id, step.objective) for step in plan.steps),
         )
         wire = parse_json_object(
-            await _generate(self._binding, "assignment", system, user),
+            await _generate(
+                self._binding, "assignment", system, user, contract=_AssignmentsWire
+            ),
             _AssignmentsWire,
         )
         step_ids = [step.step_id for step in plan.steps]
@@ -1652,12 +1661,14 @@ class ControlVerificationResponder(ModelVerificationResponder):
                             request.objective,
                         ),
                         _output_item(self._evidence),
-                        (
-                            prompts.CANDIDATE_ITEM,
-                            model,
-                            prompts.CANDIDATE_ITEM,
-                            "output",
-                            request.candidate_output,
+                        _trimmed(
+                            (
+                                prompts.CANDIDATE_ITEM,
+                                model,
+                                prompts.CANDIDATE_ITEM,
+                                "output",
+                                request.candidate_output,
+                            )
                         ),
                     ),
                 ),
@@ -1673,6 +1684,8 @@ class ControlVerificationResponder(ModelVerificationResponder):
                     max_checks=self._max_checks
                 ),
                 user,
+                contract=_LenientChecksWire,
+                schema=True,
             ),
             self._max_checks,
         )

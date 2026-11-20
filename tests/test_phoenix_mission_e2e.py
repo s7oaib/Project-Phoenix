@@ -438,7 +438,7 @@ def test_session_grant_completes_with_verified_tool_evidence(
     assert (item["origin"], item["source_id"], item["text"]) == (
         "tool_output",
         record.call_id,
-        NOTES,
+        NOTES.strip(),  # PHX-145: surrounding whitespace is trimmed
     )
     assert "SENTINEL" not in stack.provider.prompt("document_specialist")
     # PHX-047: LEVI's model sees the same guarded TOOL_OUTPUT item, next to the

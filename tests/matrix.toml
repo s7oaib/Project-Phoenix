@@ -167,6 +167,11 @@ categories = ["unit", "integration"]
 # (real BenchmarkRunner + ModelLifecycleManager driving a fake Colibri provider)
 
 [[file]]
+path = "tests/test_constrained_json.py"
+categories = ["unit"]
+# PHX-144: constrained JSON output and temperature 0 for JSON-parsed model calls.
+
+[[file]]
 path = "tests/test_demo_rehearsal.py"
 categories = ["unit", "integration", "end_to_end", "permissions", "prompt_injection"]
 # PHX-093 demo rehearsal (scripts/demo_rehearsal.py) against the real composition root in process
@@ -175,6 +180,11 @@ categories = ["unit", "integration", "end_to_end", "permissions", "prompt_inject
 # end_to_end: test_demo5_reads_the_pdf_and_saves_the_summary
 # permissions: test_approval_gate_never_admits_p3_p4_or_p5, test_demo6_reads_example_com_and_denies_the_p4_click
 # prompt_injection: test_demo8_levi_rejects_the_injected_answer
+
+[[file]]
+path = "tests/test_levi_whitespace.py"
+categories = ["unit"]
+# PHX-145: LEVI compares tool output and candidate without surrounding whitespace.
 
 [[file]]
 path = "tests/test_open_app_store_apps.py"

@@ -116,6 +116,9 @@ def _payload(
     # PHX-130 (ADR-222): how long Ollama keeps the model loaded afterwards.
     if keep_alive is not None:
         body["keep_alive"] = keep_alive
+    # PHX-144 (ADR-324): Ollama constrains the reply to this JSON schema.
+    if request.response_schema is not None:
+        body["format"] = request.response_schema
     options: dict[str, object] = {}
     if request.temperature is not None:
         options["temperature"] = request.temperature
@@ -336,7 +339,7 @@ class OllamaProvider(ModelProvider):
             provider_id=self.provider_id,
             model_id=model_id,
             supports_streaming="completion" in capabilities,
-            supports_structured_output=False,
+            supports_structured_output=True,
             supports_tool_use="tools" in capabilities,
             supports_vision="vision" in capabilities,
             supports_cancellation=True,

@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import uuid4
 
 from pydantic import (
@@ -52,6 +52,9 @@ class GenerationRequest(ProviderModel):
     temperature: NonnegativeFloat | None = None
     max_output_tokens: PositiveInt | None = None
     stop_sequences: tuple[Identifier, ...] = ()
+    # PHX-144 (ADR-324): the JSON schema the reply must follow, for providers that
+    # declare supports_structured_output; others ignore it.
+    response_schema: dict[str, Any] | None = None
 
 
 class ModelCapabilities(ProviderModel):
