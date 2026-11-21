@@ -68,7 +68,8 @@
 @media (max-width: 1000px) { .settings-sections { grid-template-columns: minmax(0, 1fr); } }
 
 /* PHX-122 capability views: KAIDO banner, voice control, uploads, memory and approval summaries. */
-.kaido-banner { margin: 0; padding: 6px 10px; color: var(--text); background: var(--surface-hover); border: 1px solid var(--accent); border-left-width: 4px; border-radius: 6px; font-weight: 650; }
+/* PHX-146: the CPU-only model runtime warning looks like the KAIDO banner. */
+.kaido-banner, .compute-banner { margin: 0; padding: 6px 10px; color: var(--text); background: var(--surface-hover); border: 1px solid var(--accent); border-left-width: 4px; border-radius: 6px; font-weight: 650; }
 /* App's built-in voice aside predates the live mic toggle; connected, the toggle above Chat replaces it. */
 .connection-bar ~ .app-shell .voice-panel { display: none; }
 .connection-bar ~ .app-shell .conversation-layout { grid-template-columns: minmax(0, 1fr); }
