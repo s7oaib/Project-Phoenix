@@ -8088,7 +8088,8 @@ Now:
   source's fetched title or content. Both are text PHOENIX fetched and showed
   the model, and every other citation check is unchanged.
 - **E3:** `DocumentFileTool`'s create output gains `preview`, the first
-  `PREVIEW_CHARS` (300) characters of the text written: the requested title,
+  `PREVIEW_CHARS` characters of the text written (300, raised to 2,000 by
+  PHX-149 after it cut a real summary short): the requested title,
   headings and paragraphs for .md and .docx, or the CSV text. It is untrusted
   tool output like the rest of the result.
 
@@ -8109,7 +8110,9 @@ PHX-125 heuristic) now runs on a new tier row, `document_writer`
 (qwen3.5:9b → 4b → 2b). That row covers both its tool request and its answer.
 Every other document step keeps the documents row. LEVI's step verifier still
 avoids the producer's model (PHX-047), so it now judges these steps with the
-4B; the deterministic written-file check (ADR-195) still applies.
+4B; the deterministic written-file check (ADR-195) still applies. The live
+check also showed ADR-328's 300-character create preview cutting a real summary
+short, so LEVI rejected a correct answer; `PREVIEW_CHARS` is now 2,000.
 
 Consequence: a document mission that creates a file loads the 9B for that step,
 which costs a model swap on a 6 GB GPU (about 10–14 s). Like ADR-324,

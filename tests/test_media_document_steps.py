@@ -1946,9 +1946,9 @@ def test_create_output_previews_the_text_written(stack: Stack, name: str) -> Non
 
 def test_preview_is_bounded(stack: Stack) -> None:
     tool = stack.documents()
-    long = "x" * (PREVIEW_CHARS * 3)
+    long = ("x" * 900,) * 5  # more than PREVIEW_CHARS in total
     call = create_call(
-        "out/long.md", sections=({"heading": "H", "paragraphs": (long,)},)
+        "out/long.md", sections=({"heading": "H", "paragraphs": long},)
     )
     result = execute(tool, call, (stack.document_grant("create", "out/long.md"),))
     assert result.output is not None
