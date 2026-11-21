@@ -77,6 +77,8 @@ from phoenix.agents.tool_steps import (
     _tool_output_item,
     _trimmed,
     document_grants,
+    reject_outside_workspace,
+    rejection_code,
 )
 from phoenix.agents.verifier import (
     VerificationCheck,
@@ -501,6 +503,7 @@ class CapabilityStepRunner:
         operation = wire.operation
         if operation not in self._document_operations():
             raise ToolStepRejected("Operation is not on the document allowlist")
+        reject_outside_workspace(wire.relative_path)
         name = wire.relative_path.rsplit("/", 1)[-1].lower()
         if (
             operation == "read_document"
@@ -765,8 +768,8 @@ class CapabilityStepRunner:
                 prepared = self._media_call(
                     parse_json_object(proposal, _MediaEnvelope).tool_request
                 )
-        except ToolStepRejected:
-            await emit(EventType.TOOL_FAILED, code="tool_rejected")
+        except ToolStepRejected as rejected:
+            await emit(EventType.TOOL_FAILED, code=rejection_code(rejected))
             raise
         request = PermissionRequest(
             request_id=prepared.request_id,

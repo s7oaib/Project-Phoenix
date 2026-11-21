@@ -108,6 +108,7 @@ FAILURE_CODES: Final = frozenset(
         "tool_failed",
         "rate_limited",  # PHX-111
         "secret_text_refused",  # PHX-123
+        "outside_workspace",  # PHX-147
         "permission_denied",
         "interrupted",
         "internal_error",

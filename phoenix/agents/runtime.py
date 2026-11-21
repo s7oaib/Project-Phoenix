@@ -251,6 +251,7 @@ from phoenix.agents.tool_steps import (
     ToolEvidenceVerificationResponder,
     ToolPermissionRequired,
     ToolStepFailed,
+    ToolStepOutsideWorkspace,
     ToolStepRejected,
 )
 
@@ -458,6 +459,8 @@ class MissionFailureCode(StrEnum):
     RATE_LIMITED = "rate_limited"
     # PHX-123 (ADR-185): a P4 fill of secret-looking text; the owner types it.
     SECRET_TEXT_REFUSED = "secret_text_refused"
+    # PHX-147 (ADR-327): a file path outside the workspace; Trust does not widen it.
+    OUTSIDE_WORKSPACE = "outside_workspace"
 
 
 class StepVerification(_Value):
@@ -2329,6 +2332,8 @@ def _failure_code(error: Exception) -> MissionFailureCode | None:
         return MissionFailureCode.VERIFICATION_FAILED
     if isinstance(error, SecretTextRefused):
         return MissionFailureCode.SECRET_TEXT_REFUSED
+    if isinstance(error, ToolStepOutsideWorkspace):
+        return MissionFailureCode.OUTSIDE_WORKSPACE
     if isinstance(error, ToolStepRejected):
         return MissionFailureCode.TOOL_REJECTED
     if isinstance(error, ResearchRateLimited):
