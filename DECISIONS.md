@@ -7997,6 +7997,43 @@ text as before. No prompt text changes.
 Consequence: like ADR-324, FYP configuration (2) numbers recorded after this
 change are not comparable with earlier runs.
 
+## ADR-326 — PHOENIX warns when the model runtime runs CPU-only
+
+Status: Accepted (owner, 2026-11-21: recommended answer to all six PHX-146
+questions)
+Date: 2026-11-21
+Ticket: PHX-146
+
+Decision: Ollama sometimes starts without the NVIDIA GPU (`server.log`
+`library=cpu`; seen 12, 14, 15 and 20 Nov). Every model then sits in system
+RAM, free RAM drops under KAIDO's 2048 MiB engage threshold and missions run
+3–6x slower. PHOENIX now detects this from the PHX-115 `GET /api/ps` probe it
+already has (no log parsing, no `nvidia-smi`): CPU-only when models are loaded
+and none has any `size_vram`; any VRAM, partial offload included, is the GPU.
+`OllamaComputeMonitor` keeps the last definite answer while Ollama has no model
+loaded, resets to `unknown` when the Ollama provider is unavailable (a new
+Ollama is a new placement), and logs one WARNING when the state turns CPU-only.
+`GET /ready` reports it as `prerequisites.model_compute` (`gpu`, `cpu_only`,
+`unknown`; null when no Ollama provider is configured), probed alongside the provider probes and bounded by the probe
+timeout. The wire name is provider-neutral because the webview never names a
+model provider (PHX-106/107 guard). The desktop HUD shows a banner while it is
+`cpu_only` telling the user to quit the runtime from the tray and start it
+again, and re-reads `/ready` every 15 s while the value is `unknown` or
+`cpu_only`, because the PHX-130 warm-up loads the first model after the backend
+reports ready. Model entries of size 0 are ignored.
+
+It is a warning only: readiness `status`, mission admission and KAIDO are
+unchanged. PHOENIX does not restart Ollama (a process kill would be a new
+privileged action) and changes no Windows startup entry; PHX-139 already
+launches the Ollama app when it does not answer. The banner shows on machines
+without an NVIDIA GPU too, since the statement is true there.
+
+Consequence: while the value is `unknown` or `cpu_only`, the HUD's `/ready`
+polls also run KAIDO's readiness observation every 15 s, as they already did
+while KAIDO is engaged. KAIDO's policy is unchanged, but it can now engage with
+no mission running, for example when a CPU-only Ollama has pushed free RAM
+below the engage threshold.
+
 ## ADR-327 — File tools stay workspace-only; Trust mode does not widen them
 
 Status: Accepted (owner, 2026-11-21: option A, keep the workspace-only boundary)
