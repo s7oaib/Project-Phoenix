@@ -2174,12 +2174,15 @@ PHX_148_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/prompts.py",
     "phoenix/agents/research_steps.py",
-    "phoenix/tools/document_files.py",
 )
 # PHX-149 (ADR-329) runs file-creating document steps on the 9B writer row:
 # runtime.py left the PHX-147 pin.
-PHX_149_COMMIT = "9dfc81370224fb558738b647511ef46b4f7286f6"
-PHX_149_PATHS = ("phoenix/agents/runtime.py",)
+# document_files.py left the PHX-148 pin (preview raised to 2,000 characters).
+PHX_149_COMMIT = "ba61ec550016c11c461bd6a767f73290a6fdec0c"
+PHX_149_PATHS = (
+    "phoenix/agents/runtime.py",
+    "phoenix/tools/document_files.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
