@@ -579,12 +579,17 @@ class ResearchVerificationResponder:
 
     def _citation_checks(self, candidate: str) -> tuple[VerificationCheck, ...]:
         claims = self._evidence.claims
-        sources = {s.url: _normalized(s.content) for s in self._evidence.result.sources}
+        # PHX-148 (ADR-328): a quote may come from the fetched title or content;
+        # both are text PHOENIX fetched and showed the model.
+        sources = {
+            s.url: (_normalized(s.title), _normalized(s.content))
+            for s in self._evidence.result.sources
+        }
         citations = [c for claim in claims for c in claim.citations]
         known = bool(claims) and all(c.url in sources for c in citations)
         quoted = known and all(
             len(_normalized(c.quote)) >= MIN_QUOTE_CHARS
-            and _normalized(c.quote) in sources[c.url]
+            and any(_normalized(c.quote) in text for text in sources[c.url])
             for c in citations
         )
         numbers = all(
@@ -608,7 +613,7 @@ class ResearchVerificationResponder:
             ),
             _check(
                 "deterministic.citation_quotes",
-                "Every quote occurs in the cited source's fetched content",
+                "Every quote occurs in the cited source's fetched title or content",
                 quoted,
                 "Every quote was found in its cited source",
                 "A quote is missing from, or too short for, its cited source",

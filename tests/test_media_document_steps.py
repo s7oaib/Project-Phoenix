@@ -92,8 +92,10 @@ from phoenix.security.permissions import (
 )
 from phoenix.security.secrets import SecretMaterial, SecretReference
 from phoenix.tools.document_files import (
+    PREVIEW_CHARS,
     DocumentFileCall,
     DocumentFileErrorCode,
+    DocumentFileFormat,
     DocumentFileInputError,
     DocumentFileOperation,
     DocumentFileResult,
@@ -1561,7 +1563,7 @@ def test_document_tool_requires_canonical_registry(stack: Stack) -> None:
 def test_capability_prompts_are_part_of_v5() -> None:
     # PHX-120 (ADR-160): the approved draft moved verbatim into prompts.py
     # (unchanged in PHX-121's v6, hash-pinned in test_phoenix_runtime.py).
-    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v7"
+    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v8"  # PHX-148
     for name in (
         "DOCUMENT_CAPABILITY_SYSTEM",
         "DOCUMENT_CAPABILITY_ANSWER_SYSTEM",
@@ -1645,22 +1647,56 @@ def test_create_step_that_only_read_fails_levi(stack: Stack) -> None:
         ),
     )
     result = mission(stack, (stack.document_grant(),), text=CREATE_REQUEST)
+    # PHX-148 (ADR-328): s2's read is rejected before it runs; one retry carries
+    # PHOENIX's reason, and a second read ends the mission (never a false success).
     assert (result.kind, result.failure_code) == (
         MissionKind.FAILED,
-        MissionFailureCode.VERIFICATION_FAILED,
+        MissionFailureCode.TOOL_REJECTED,
     )
     assert [v.verdict for v in result.trace.verifications] == [
         VerificationVerdict.PASSED,
-        VerificationVerdict.FAILED,
     ]
-    # The deterministic check is final: LEVI's model judged s1 only.
-    assert stack.provider.roles().count("capability_verifier") == 1
-    assert "final_answer" not in stack.provider.roles()
+    roles = stack.provider.roles()
+    assert roles.count("document_capability") == 3
+    retry = [r for r in stack.provider.requests if role_of(r) == "document_capability"]
+    assert prompts.DOCUMENT_CREATE_RETRY not in retry[1].messages[-1].text
+    assert prompts.DOCUMENT_CREATE_RETRY in retry[2].messages[-1].text
+    assert "final_answer" not in roles
+    assert [r.tool_id for r in result.trace.capability_calls] == ["document.read"]
+    assert not (stack.root / "out" / "summary.md").exists()
+
+
+def test_create_step_that_reads_first_creates_on_the_retry(stack: Stack) -> None:
+    # PHX-148 (ADR-328): the audit's D2 case, where the retry gets it right.
+    false_success(
+        stack,
+        ("read the text of report.md in the user's workspace", "documents"),
+        (
+            "create a new Markdown file out/summary.md containing a short "
+            "summary of the content read from report.md",
+            "documents",
+        ),
+    )
+    create = proposal(
+        operation="create_document",
+        relative_path="out/summary.md",
+        title="Summary",
+        sections=[{"heading": "Codename", "paragraphs": ["PELICAN-7"]}],
+    )
+    read = proposal(operation="read_document", relative_path="report.md")
+    stack.provider.replies["document_capability"] = lambda request: (
+        create if prompts.DOCUMENT_CREATE_RETRY in request.messages[-1].text else read
+    )
+    grants = (
+        stack.document_grant(),
+        stack.document_grant("create", "out/summary.md", grant_id="Grant.C"),
+    )
+    result = mission(stack, grants, text=CREATE_REQUEST)
     assert [r.tool_id for r in result.trace.capability_calls] == [
         "document.read",
-        "document.read",
+        "document.create",
     ]
-    assert not (stack.root / "out" / "summary.md").exists()
+    assert (stack.root / "out" / "summary.md").exists()
 
 
 def test_document_mission_asking_for_a_file_never_created_fails(stack: Stack) -> None:
@@ -1883,3 +1919,37 @@ def test_v7_read_rule_is_not_rendered_for_a_create(stack: Stack) -> None:
     assert stack.provider.system("document_capability_answer") == (
         prompts.DOCUMENT_CAPABILITY_ANSWER_SYSTEM
     )
+
+
+# ---- PHX-148 (ADR-328): audit fixes D2 (one create retry), D4 (title quotes, in
+# the research tests) and E3 (a bounded preview of the text a created file holds).
+
+from tests.test_phoenix_runtime import V8_PROMPT_SHA256, digest_of  # noqa: E402
+
+
+def test_phx148_v8_retry_note_is_pinned() -> None:
+    for name, digest in V8_PROMPT_SHA256.items():
+        assert digest_of(getattr(prompts, name)) == digest, name
+
+
+@pytest.mark.parametrize("name", ["out/summary.md", "out/summary.docx", "out/t.csv"])
+def test_create_output_previews_the_text_written(stack: Stack, name: str) -> None:
+    tool = stack.documents()
+    result = execute(tool, create_call(name), (stack.document_grant("create", name),))
+    assert result.output is not None
+    preview = str(result.output["preview"])
+    if result.output["format"] == DocumentFileFormat.CSV.value:
+        assert preview.startswith("name,value")
+    else:
+        assert "Summary" in preview and "PELICAN-7 is on track." in preview
+
+
+def test_preview_is_bounded(stack: Stack) -> None:
+    tool = stack.documents()
+    long = "x" * (PREVIEW_CHARS * 3)
+    call = create_call(
+        "out/long.md", sections=({"heading": "H", "paragraphs": (long,)},)
+    )
+    result = execute(tool, call, (stack.document_grant("create", "out/long.md"),))
+    assert result.output is not None
+    assert len(str(result.output["preview"])) == PREVIEW_CHARS

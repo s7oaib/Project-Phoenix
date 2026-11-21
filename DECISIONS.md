@@ -8059,3 +8059,38 @@ refuses an absolute path even where `TRUST.path_allowed` accepts it.
 
 Consequence: extra allowed folders in Settings (option C) are a separate later
 ticket, read-only first, with their own ADR.
+
+## ADR-328 — Audit fixes: one create retry, title quotes, created-file preview
+
+Status: Accepted (owner, 2026-11-21. The prompt lines first chosen for D2 and D4
+changed nothing live, at 0/2 each, so the owner switched both to these
+deterministic fixes.)
+Date: 2026-11-21
+Ticket: PHX-148
+
+Decision: Three audit missions failed on the GPU run after PHX-144 and PHX-145
+(`DIAGNOSIS_D2_D4_E3_2026-11-21`):
+- **D2:** the 4B document step re-read a PDF that an earlier step had already
+  read, instead of creating the requested summary file.
+- **D4:** the research answer quoted the fetched page title, while the
+  deterministic citation check read only a source's content.
+- **E3:** the final verifier could not see that a created file held the
+  requested text.
+
+Now:
+- **D2:** when a document step's objective asks for a new file
+  (`requires_written_file`, the PHX-125 heuristic) and its request is not
+  `create_document`, PHOENIX rejects that request before it runs. It retries
+  the step once, with `DOCUMENT_CREATE_RETRY` placed before the guarded data
+  block. A second non-create request ends the step as `tool_rejected`.
+  `phoenix-prompts-v8` adds only that note; every v7 constant is unchanged.
+- **D4:** `deterministic.citation_quotes` accepts a quote found in the cited
+  source's fetched title or content. Both are text PHOENIX fetched and showed
+  the model, and every other citation check is unchanged.
+- **E3:** `DocumentFileTool`'s create output gains `preview`, the first
+  `PREVIEW_CHARS` (300) characters of the text written: the requested title,
+  headings and paragraphs for .md and .docx, or the CSV text. It is untrusted
+  tool output like the rest of the result.
+
+Consequence: like ADR-324 and ADR-325, FYP configuration (2) numbers recorded
+after this change are not comparable with earlier runs.

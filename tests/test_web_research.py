@@ -1345,3 +1345,13 @@ async def settle(service: MissionService, mission_id: str) -> Any:
             if record.status not in (MissionStatus.QUEUED, MissionStatus.RUNNING):
                 return record
             await asyncio.sleep(0.01)
+
+
+def test_levi_accepts_a_quote_from_the_fetched_title() -> None:
+    # PHX-148 (ADR-328): the audit's D4 case quoted the page title, which PHOENIX
+    # fetched and showed the model, so it counts as much as the content does.
+    evidence, _ = evidence_for(())
+    (source,) = [s for s in evidence.result.sources if s.url == URL1]
+    assert "python 3.13 release" not in source.content.lower()
+    titled = claim(text="Python has a release page.", quote=source.title)
+    assert verify((titled,))["deterministic.citation_quotes"] is True

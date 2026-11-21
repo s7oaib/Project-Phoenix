@@ -332,7 +332,10 @@ class DocumentFileIntent(_Contract):
 
 
 _READ_KEYS = frozenset({"text", "format", "segments", "size_bytes"})
-_CREATE_KEYS = frozenset({"format", "bytes_written", "sha256", "verified"})
+_CREATE_KEYS = frozenset({"format", "bytes_written", "sha256", "verified", "preview"})
+# PHX-148 (ADR-328): a created file's output shows the start of the text written,
+# so the answer and LEVI can see what the file holds (the audit's E3 case).
+PREVIEW_CHARS = 300
 
 
 class DocumentFileResult(_Contract):
@@ -401,6 +404,8 @@ class DocumentFileResult(_Contract):
                     or type(output["bytes_written"]) is not int
                     or type(output["sha256"]) is not str
                     or re.fullmatch(r"[0-9a-f]{64}", str(output["sha256"])) is None
+                    or type(output["preview"]) is not str
+                    or len(str(output["preview"])) > PREVIEW_CHARS
                 ):
                     raise ValueError("Create success evidence is contradictory")
             elif (
@@ -788,9 +793,25 @@ class DocumentFileTool:
         digest = await asyncio.to_thread(
             _create_bytes, self._root, call.relative_path, payload
         )
+        if fmt == DocumentFileFormat.CSV:
+            text = payload.decode("utf-8", errors="replace")
+        else:
+            # The requested text, not Markdown escapes or .docx bytes.
+            assert call.title is not None and call.sections is not None
+            text = "\n".join(
+                (
+                    call.title,
+                    *(
+                        line
+                        for section in call.sections
+                        for line in (section.heading, *section.paragraphs)
+                    ),
+                )
+            )
         return {
             "format": fmt.value,
             "bytes_written": len(payload),
             "sha256": digest,
             "verified": True,
+            "preview": text[:PREVIEW_CHARS],
         }
