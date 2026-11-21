@@ -486,6 +486,14 @@ export function readKaido(body: unknown): KaidoView | undefined {
   return { engaged, trigger: engaged ? plainId(body.kaido.trigger) ?? null : null };
 }
 
+/** PHX-146 (ADR-326): where the model runtime placed its loaded models, from GET /ready. */
+export type ModelComputeView = 'gpu' | 'cpu_only' | 'unknown';
+export function readModelCompute(body: unknown): ModelComputeView | undefined {
+  if (!isObject(body) || !isObject(body.prerequisites)) return undefined;
+  const value = body.prerequisites.model_compute;
+  return value === 'gpu' || value === 'cpu_only' || value === 'unknown' ? value : undefined;
+}
+
 // ---- PHX-132 (ADR-234): live DIRECT answers
 
 export const PARTIAL_MAX = 20000;
@@ -737,6 +745,7 @@ export type ConnectionView = {
   // PHX-122
   approvals: PendingPermission[];
   kaido: KaidoView | undefined;
+  modelCompute: ModelComputeView | undefined; // PHX-146
   voice: VoiceView | undefined;
   voiceInterrupted: boolean;
   voiceBusy: boolean;
@@ -792,6 +801,7 @@ export class PhoenixStore {
   private settings: SettingsView | undefined;
   private settingsMessage = '';
   private kaido: KaidoView | undefined;
+  private modelCompute: ModelComputeView | undefined;
   private voice: VoiceView | undefined;
   private voiceInterrupted = false;
   private voiceBusy = false;
@@ -841,7 +851,10 @@ export class PhoenixStore {
       this.ticks += 1;
       if (this.backend.state === 'ready' && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('metrics');
       // PHX-122 (ADR-172): while KAIDO is engaged, re-read /ready so the banner clears on release.
-      if (this.backend.state === 'ready' && this.kaido?.engaged && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('ready');
+      // PHX-146 (ADR-326): and while the runtime's placement is unknown or CPU-only, since the
+      // warm-up loads the first model after the backend is ready, and so the banner clears.
+      const placing = this.modelCompute === 'unknown' || this.modelCompute === 'cpu_only';
+      if (this.backend.state === 'ready' && (this.kaido?.engaged || placing) && this.ticks % METRICS_POLL_TICKS === 0) this.schedule('ready');
       // PHX-108: while the first-run screen shows, keep re-checking so it updates as the user
       // starts the runtime or pulls a model.
       if (this.firstRunVisible()) this.schedule('onboarding');
@@ -1136,6 +1149,7 @@ export class PhoenixStore {
     const result = await this.transport.request('GET', '/ready');
     const kaido = readKaido(result.body);
     if (kaido) this.kaido = kaido;
+    this.modelCompute = readModelCompute(result.body); // undefined: no runtime that reports placement
   }
 
   private async loadVoice(): Promise<void> {
@@ -1388,7 +1402,7 @@ export class PhoenixStore {
         path: this.path, mission: this.mission, missionMessage: this.missionMessage,
         onboarding: this.onboarding, onboardingDismissed: this.onboardingDismissed, checking: this.checking,
         capabilities: this.capabilities, settings: this.settings, settingsMessage: this.settingsMessage,
-        approvals: [...this.pending], kaido: this.kaido, voice: this.voice, voiceInterrupted: this.voiceInterrupted, voiceBusy: this.voiceBusy,
+        approvals: [...this.pending], kaido: this.kaido, modelCompute: this.modelCompute, voice: this.voice, voiceInterrupted: this.voiceInterrupted, voiceBusy: this.voiceBusy,
         voiceMessage: this.voiceMessage, documents: this.documents, memories: this.memories, searchHits: this.searchHits,
         knowledgeBusy: this.knowledgeBusy, knowledgeMessage: this.knowledgeMessage,
         grants: this.grants, grantsMessage: this.grantsMessage,

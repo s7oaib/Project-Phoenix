@@ -44,6 +44,11 @@ export function KaidoBanner({ connection }: { connection: Pick<ConnectionView, '
   const trigger = connection.kaido.trigger ? ` ${kaidoTriggerText[connection.kaido.trigger] ?? connection.kaido.trigger}` : '';
   return <p className="kaido-banner" role="alert">Degraded mode (KAIDO) — answers unverified.{trigger} PHOENIX gives short, unchecked answers and runs no tools until it recovers.</p>;
 }
+/** PHX-146 (ADR-326): a CPU-only model runtime still answers, only slowly; the user restarts it. */
+export function CpuOnlyBanner({ connection }: { connection: Pick<ConnectionView, 'backend' | 'modelCompute'> }) {
+  if (connection.backend.state !== 'ready' || connection.modelCompute !== 'cpu_only') return null;
+  return <p className="compute-banner" role="alert">The local model runtime is running without the GPU, so missions will be slow. Quit it from the system tray, then start it again.</p>;
+}
 const triageText: Readonly<Record<string, string>> = {
   decided: 'PHOENIX decided', fallback: 'triage fallback', client: 'your override', rule: 'simple request',
 };
@@ -78,6 +83,7 @@ export function ConnectionBar({ connection, store }: { connection: ConnectionVie
         {ready ? (stream.connected ? ' Live progress connected.' : ' Live progress reconnecting; views reload from the backend.') : ''}
       </p>
       <KaidoBanner connection={connection} />
+      <CpuOnlyBanner connection={connection} />
       {ready && <>
         <p className="connection-row">
           <span className="connection-label">Document workspace</span>
