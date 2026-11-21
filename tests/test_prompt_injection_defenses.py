@@ -2168,7 +2168,9 @@ PHX_147_PATHS = (
 # PHX-148 (ADR-328) adds the D2 create retry, D4 title quotes and the created-file
 # preview: prompts.py left the PHX-125b pin, research_steps.py the PHX-144 pin,
 # capability_steps.py the PHX-145 pin; document_files.py had no pin.
-PHX_148_COMMIT = "08d86a267879cf0d937768c7bab39033e62b53db"
+# Re-pinned at the merge of main (#123): capability_steps.py carries PHX-147
+# too and left the PHX-147 pin.
+PHX_148_COMMIT = "03dccb7b1247ab670cb92b4bda04d01928a6d69d"
 PHX_148_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/prompts.py",
