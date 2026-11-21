@@ -82,3 +82,8 @@ Bitwarden, LastPass). Checks are case-insensitive and resolve `..`, symlinks and
 junctions, 8.3 short names and trailing dots/spaces; UNC paths and NTFS
 alternate data streams are refused. A relative path means the workspace.
 Non-path resources (URLs, ids) are not subject to the file scope.
+
+PHX-147 (ADR-327): the file scope above governs permission decisions only. The
+file tools (`filesystem.*`, document tools) stay workspace-relative; a path outside
+the workspace fails with the mission code `outside_workspace` even where Trust
+allows it.

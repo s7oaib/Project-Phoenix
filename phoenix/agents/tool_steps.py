@@ -29,6 +29,7 @@ the proposal or the output.
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -105,6 +106,31 @@ _GRANT_DURATIONS = (GrantDuration.SESSION, GrantDuration.PERSISTENT)
 
 class ToolStepRejected(Exception):
     """The proposal is outside the read-only P1 allowlist; nothing was executed."""
+
+
+class ToolStepOutsideWorkspace(ToolStepRejected):
+    """PHX-147 (ADR-327): the path leaves the workspace; file tools never follow it.
+
+    Trust mode's allow-list does not widen file tools. The mission fails with
+    the stable code ``outside_workspace``.
+    """
+
+
+_OUTSIDE = re.compile(r"^(?:[A-Za-z]:|[\\/]|~(?:[\\/]|$)|file:)", re.IGNORECASE)
+
+
+def reject_outside_workspace(path: str) -> None:
+    """Raise for a proposal that is absolute, home-relative, UNC or climbs out."""
+    if _OUTSIDE.match(path) or ".." in path.replace("\\", "/").split("/"):
+        raise ToolStepOutsideWorkspace("Path is outside the workspace")
+
+
+def rejection_code(error: ToolStepRejected) -> str:
+    return (
+        "outside_workspace"
+        if isinstance(error, ToolStepOutsideWorkspace)
+        else "tool_rejected"
+    )
 
 
 class ToolStepFailed(Exception):
@@ -294,6 +320,7 @@ class DocumentStepRunner:
             fields["max_bytes"] = self._max_read_bytes
         elif operation == FilesystemOperation.LIST_DIRECTORY:
             fields["max_entries"] = MAX_LIST_ENTRIES
+        reject_outside_workspace(wire.relative_path)
         try:
             call = FilesystemCall.model_validate(fields)
             intent = self._tool.describe(call)
@@ -363,8 +390,8 @@ class DocumentStepRunner:
         wire = parse_json_object(proposal, _ToolRequestEnvelope).tool_request
         try:
             call, intent = self._call(wire)
-        except ToolStepRejected:
-            await emit(EventType.TOOL_FAILED, code="tool_rejected")
+        except ToolStepRejected as rejected:
+            await emit(EventType.TOOL_FAILED, code=rejection_code(rejected))
             raise
         request = PermissionRequest(
             request_id=str(uuid4()),
