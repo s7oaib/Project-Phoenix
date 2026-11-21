@@ -8094,3 +8094,24 @@ Now:
 
 Consequence: like ADR-324 and ADR-325, FYP configuration (2) numbers recorded
 after this change are not comparable with earlier runs.
+
+## ADR-329 — Document steps that create a file run on the 9B writer row
+
+Status: Accepted (owner, 2026-11-21: "9B for file steps")
+Date: 2026-11-21
+Ticket: PHX-149
+
+Decision: After PHX-148 (ADR-328), the audit's D2 mission still failed. In
+step 2 the 4B document step kept proposing `read_document` instead of creating
+the summary file, and the one retry fixed it in only 1 of 3 tries. A document
+step whose objective asks for a new file (`requires_written_file`, the
+PHX-125 heuristic) now runs on a new tier row, `document_writer`
+(qwen3.5:9b → 4b → 2b). That row covers both its tool request and its answer.
+Every other document step keeps the documents row. LEVI's step verifier still
+avoids the producer's model (PHX-047), so it now judges these steps with the
+4B; the deterministic written-file check (ADR-195) still applies.
+
+Consequence: a document mission that creates a file loads the 9B for that step,
+which costs a model swap on a 6 GB GPU (about 10–14 s). Like ADR-324,
+ADR-325 and ADR-328, FYP configuration (2) numbers recorded after this change
+are not comparable with earlier runs.
