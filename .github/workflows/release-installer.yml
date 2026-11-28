@@ -66,4 +66,4 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
             build/phoenix-runtime/runtime-manifest.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
