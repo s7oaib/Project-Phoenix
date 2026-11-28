@@ -8094,3 +8094,25 @@ Now:
 
 Consequence: like ADR-324 and ADR-325, FYP configuration (2) numbers recorded
 after this change are not comparable with earlier runs.
+
+## ADR-330 — Triage and the planners send their schema too
+
+Status: Accepted (owner, 2026-11-28: "Schema on triage+planner")
+Date: 2026-11-28
+Ticket: PHX-150
+
+Decision: The 21 Nov benchmark's plan-path failures
+(`DIAGNOSIS_plan_path_2026-11-28`) came from prompts that tell the model exactly
+what to reply, such as "Reply with exactly PHOENIX_READY" or "Reply with exactly
+this JSON". The 4B triage reply then failed its schema, so triage fell back to
+COMPLEX, and the 9B planner reply was `not_json` twice. ADR-324's amendment had
+taken the schema off these calls because constrained decoding looked slow, but
+that measurement ran while Ollama was on the CPU. Triage (`_TriageWire`) and the
+mission, control and research planners (`_PlanWire`) now pass `schema=True`, so
+Ollama's `format` keeps their replies in shape whatever the request says. The
+pinned call-site test lists them. Assignment, the tool requests other than the
+document capability request, and the research answer still send no schema.
+
+Consequence: a GPU timing check of triage and planner latency is owed before
+merge. Like ADR-324 and later, FYP configuration (2) numbers recorded after this
+change are not comparable with earlier runs.

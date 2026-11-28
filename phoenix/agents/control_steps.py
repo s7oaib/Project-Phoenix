@@ -1538,7 +1538,12 @@ class ControlPlanningResponder:
             max_steps=self._max_steps
         )
         text = await _generate(
-            self._binding, "planner", system, request.objective, contract=_PlanWire
+            self._binding,
+            "planner",
+            system,
+            request.objective,
+            contract=_PlanWire,
+            schema=True,
         )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:

@@ -96,6 +96,7 @@ class ModelTriageResponder:
             prompts.TRIAGE_SYSTEM,
             request.text,
             contract=_TriageWire,
+            schema=True,
         )
         return OrchestrationPath(parse_json_object(text, _TriageWire).path)
 

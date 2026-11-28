@@ -274,7 +274,12 @@ class ResearchPlanningResponder:
     async def propose(self, request: PlanningRequest) -> PlanDraft:
         system = self.SYSTEM.format(max_steps=self._max_steps)
         text = await _generate(
-            self._binding, self.ROLE, system, request.objective, contract=_PlanWire
+            self._binding,
+            self.ROLE,
+            system,
+            request.objective,
+            contract=_PlanWire,
+            schema=True,
         )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:

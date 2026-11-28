@@ -202,8 +202,14 @@ def _calls() -> dict[tuple[str, str], tuple[str | None, bool]]:
 
 
 LENIENT = "_LenientChecksWire"
-# Calls that also send their schema: the two shape failures seen live.
+# Calls that also send their schema: the shape failures seen live.
 CONSTRAINED = {
+    # PHX-150 (ADR-330): triage and the planners, whose replies the user's own
+    # "reply with exactly ..." instruction could otherwise override.
+    ("triage.py", "TRIAGE_ROLE"),
+    ("responders.py", "'planner'"),
+    ("control_steps.py", "'planner'"),
+    ("research_steps.py", "self.ROLE"),
     ("responders.py", "'verifier'"),
     ("capability_steps.py", "role"),  # the document/media tool request
     ("tool_steps.py", "'document_verifier'"),
