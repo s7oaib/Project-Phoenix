@@ -1946,10 +1946,50 @@ def test_create_output_previews_the_text_written(stack: Stack, name: str) -> Non
 
 def test_preview_is_bounded(stack: Stack) -> None:
     tool = stack.documents()
-    long = "x" * (PREVIEW_CHARS * 3)
-    call = create_call(
-        "out/long.md", sections=({"heading": "H", "paragraphs": (long,)},)
-    )
+    long = ("x" * 900,) * 5  # more than PREVIEW_CHARS in total
+    call = create_call("out/long.md", sections=({"heading": "H", "paragraphs": long},))
     result = execute(tool, call, (stack.document_grant("create", "out/long.md"),))
     assert result.output is not None
     assert len(str(result.output["preview"])) == PREVIEW_CHARS
+
+
+def test_file_creating_document_step_runs_on_the_writer_row(stack: Stack) -> None:
+    # PHX-149 (ADR-329): audit D2. The read step keeps the documents row (4B);
+    # the step that asks for a new file runs on the 9B writer row, and LEVI's
+    # verifier avoids that model as it does any producer.
+    stack.provider.replies.update(
+        {
+            **plan(
+                ("read the text of report.md in the user's workspace", "documents"),
+                (
+                    "create a new Markdown file out/summary.md containing a short "
+                    "summary of the content read from report.md",
+                    "documents",
+                ),
+            ),
+            "document_capability": lambda request: proposal(
+                operation="create_document",
+                relative_path="out/summary.md",
+                title="Summary",
+                sections=[{"heading": "Codename", "paragraphs": ["PELICAN-7"]}],
+            )
+            if "out/summary.md" in request.messages[-1].text
+            else proposal(operation="read_document", relative_path="report.md"),
+        }
+    )
+    grants = (
+        stack.document_grant(),
+        stack.document_grant("create", "out/summary.md", grant_id="Grant.C"),
+    )
+    mission(stack, grants, text=CREATE_REQUEST)
+    models = [
+        (role_of(r), r.model_id)
+        for r in stack.provider.requests
+        if role_of(r) in ("document_capability", "capability_verifier")
+    ]
+    assert models == [
+        ("document_capability", "qwen3.5:4b"),
+        ("capability_verifier", "qwen3.5:9b"),
+        ("document_capability", "qwen3.5:9b"),
+        ("capability_verifier", "qwen3.5:4b"),
+    ]

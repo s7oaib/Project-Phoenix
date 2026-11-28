@@ -335,7 +335,7 @@ _READ_KEYS = frozenset({"text", "format", "segments", "size_bytes"})
 _CREATE_KEYS = frozenset({"format", "bytes_written", "sha256", "verified", "preview"})
 # PHX-148 (ADR-328): a created file's output shows the start of the text written,
 # so the answer and LEVI can see what the file holds (the audit's E3 case).
-PREVIEW_CHARS = 300
+PREVIEW_CHARS = 2000  # PHX-149: 300 cut a real summary short (audit D2)
 
 
 class DocumentFileResult(_Contract):
