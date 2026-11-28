@@ -326,6 +326,9 @@ class ModelTierTable:
         return self.roles.get(agent_id, self.default)
 
 
+# PHX-149 (ADR-329): the tier row for document steps that create a file.
+DOCUMENT_WRITER_ROLE = "document_writer"
+
 # PHX-134 (ADR-240): the tier of AIZEN's plan and PHOENIX's step assignment.
 PLANNER_TIER_ENV = "PHOENIX_PLANNER_TIER"
 PLANNER_TIERS = ("9b", "4b")
@@ -373,6 +376,9 @@ def default_tier_table(planner: str | None = None) -> ModelTierTable:
                 TRIAGE_ROLE: refs(t1, t0),
                 "strategist": plan,
                 "verifier": refs(t2, t1, t0),
+                # PHX-149 (ADR-329): a document step whose objective asks for a
+                # new file; the 4B kept proposing a read there (audit D2).
+                DOCUMENT_WRITER_ROLE: refs(t2, t1, t0),
                 "build_engineer": refs(code, t2, t1, t0),
                 # PHX-119 (ADR-155): KAIDO's degraded reply runs on T0 only.
                 KAIDO_TIER: refs(t0),
@@ -1807,6 +1813,14 @@ class PhoenixRuntime:
             producer = ModelCandidateRef(
                 provider_id=decision.provider_id, model_id=decision.model_id
             )
+            if step_id in document_steps and requires_written_file(step.objective):
+                # PHX-149 (ADR-329): the file-creating step runs on the writer row;
+                # LEVI's verifier then avoids this model as it does any producer.
+                producer = self._selector.select(
+                    self._tiers.candidates(DOCUMENT_WRITER_ROLE),
+                    health,
+                    CapabilityRequirements(),
+                )
             handoff = self._handoffs.build(
                 graph=graph,
                 step_id=step_id,

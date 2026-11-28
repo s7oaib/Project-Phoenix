@@ -2160,7 +2160,6 @@ PHX_147_COMMIT = "7ea0022951bba881d0bdaa89bf4cc6b9b3442443"
 PHX_147_PATHS = (
     "apps/desktop/src/adapters/ConnectedApp.tsx",
     "phoenix/agents/mission_events.py",
-    "phoenix/agents/runtime.py",
     "phoenix/agents/tool_steps.py",
 )
 # PHX-148 (ADR-328) adds the D2 create retry, D4 title quotes and the created-file
@@ -2172,6 +2171,13 @@ PHX_148_COMMIT = "03dccb7b1247ab670cb92b4bda04d01928a6d69d"
 PHX_148_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/prompts.py",
+)
+# PHX-149 (ADR-329) runs file-creating document steps on the 9B writer row:
+# runtime.py left the PHX-147 pin.
+# document_files.py left the PHX-148 pin (preview raised to 2,000 characters).
+PHX_149_COMMIT = "ba61ec550016c11c461bd6a767f73290a6fdec0c"
+PHX_149_PATHS = (
+    "phoenix/agents/runtime.py",
     "phoenix/tools/document_files.py",
 )
 # PHX-150 (ADR-330) gives triage and the planners their schema: control_steps.py left
@@ -2277,6 +2283,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_144_PATHS
         and path not in PHX_145_PATHS
         and path not in PHX_148_PATHS
+        and path not in PHX_149_PATHS
         and path not in PHX_150_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
@@ -2342,6 +2349,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_144_COMMIT, path) for path in PHX_144_PATHS]
     baselines += [(PHX_145_COMMIT, path) for path in PHX_145_PATHS]
     baselines += [(PHX_148_COMMIT, path) for path in PHX_148_PATHS]
+    baselines += [(PHX_149_COMMIT, path) for path in PHX_149_PATHS]
     baselines += [(PHX_150_COMMIT, path) for path in PHX_150_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
