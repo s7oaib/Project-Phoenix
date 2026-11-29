@@ -731,6 +731,31 @@ def test_structured_role_truncation_retries_the_same_provider() -> None:
     assert structured.roles().count("planner") == 2
 
 
+def test_timed_out_thinking_retries_on_the_structured_provider() -> None:
+    thinking, structured = QueueProvider(), QueueProvider()
+    thinking.script("final_answer", ProviderUnavailableError("timed out"))
+    structured.replies["final_answer"] = [ok("100")]
+    result = mission(thinking, structured_providers=(structured,))
+    assert result.kind == MissionKind.COMPLETED
+    assert recoveries(result)[0][1:] == (
+        "provider_unavailable",
+        "",
+        "adjust_parameters",
+        "recovered",
+    )
+    assert thinking.roles().count("final_answer") == 1
+    assert structured.roles().count("final_answer") == 1
+
+
+def test_unavailable_structured_role_retries_the_same_provider() -> None:
+    thinking, structured = QueueProvider(), QueueProvider()
+    structured.script("planner", ProviderUnavailableError("down"))
+    result = mission(thinking, structured_providers=(structured,))
+    assert result.kind == MissionKind.COMPLETED
+    assert recoveries(result)[0][3] == "retry_same"
+    assert structured.roles().count("planner") == 2
+
+
 # ---- Observability: allowlisted closed values, no text, one lease at a time.
 
 

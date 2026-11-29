@@ -8151,3 +8151,28 @@ GPU check (2026-11-29, CUDA, the 4 failing cases, one run each):
 
 Consequence: like ADR-324 and later, FYP configuration (2) numbers recorded after this
 change are not comparable with earlier runs.
+
+## ADR-331 — A timed-out thinking generation retries with thinking off
+
+Status: Accepted (owner, 2026-11-29: "Retry with thinking off")
+Date: 2026-11-29
+Ticket: PHX-151
+
+Context: In the benchmark's untrusted-uppercase-data case the 4B specialist's
+thinking ran past the provider's 120 s request limit. That failure is
+`provider_unavailable`, so MAHORAGA's one retry repeated the same thinking
+request, which then used all 4,096 output tokens and returned nothing. ADR-093's
+existing think:false retry only covered the opposite order (cut off first).
+
+Decision: When a thinking role (specialist or final answer) fails with
+`provider_unavailable`, the one retry uses the structured think:false provider,
+when one is configured (`adjust_parameters`). The backoff, health re-check,
+retry count, recovery budget and LEVI verification are unchanged. Provider
+errors and non-thinking roles retry as before.
+
+Consequence: this class also covers a dropped connection; that retry then runs
+without thinking. The first 120 s wait remains.
+
+The other remaining case, structured-json-from-text, is recorded as a model
+limit (owner, same date): it is answered DIRECT and the 4B writes the year as a
+string. No code or benchmark change.

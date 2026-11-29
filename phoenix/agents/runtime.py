@@ -1343,9 +1343,10 @@ class PhoenixRuntime:
 
         A provider failure waits ``recovery_backoff_seconds`` and retries only
         if that provider's health re-check passes. A thinking role's truncated
-        output retries on the structured (think:false) provider when one is
-        configured. The retry runs under the caller's deadlines, and LEVI still
-        verifies whatever it produces.
+        output, or its unavailable provider (which covers a request that timed
+        out while thinking, PHX-151), retries on the structured (think:false)
+        provider when one is configured. The retry runs under the caller's
+        deadlines, and LEVI still verifies whatever it produces.
         """
         try:
             return await attempt(binding)
@@ -1355,7 +1356,10 @@ class PhoenixRuntime:
             failure = error
         recovery_class, responder_error = classify(failure)
         retry, action = binding, RecoveryAction.RETRY_SAME
-        if thinking and responder_error == ResponderErrorCode.TRUNCATED:
+        if thinking and (
+            responder_error == ResponderErrorCode.TRUNCATED
+            or recovery_class == RecoveryClass.PROVIDER_UNAVAILABLE
+        ):
             structured = self._structured[binding.provider.provider_id]
             if structured is not binding.provider:
                 retry = replace(binding, provider=structured)

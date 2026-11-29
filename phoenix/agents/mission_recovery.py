@@ -7,7 +7,9 @@ failures, and only with MAHORAGA's approval (``MahoragaRecovery``, PHX-027):
   same generation once (a thinking role's truncation retries on the structured
   think:false provider when one is configured);
 - provider unavailable or provider error: once, after a bounded backoff and a
-  passing health re-check of that provider;
+  passing health re-check of that provider (a thinking role's unavailable
+  provider, which includes a request that timed out, retries on the think:false
+  provider too; PHX-151, ADR-331);
 - an AIZEN plan that still fails its schema after its retry: PHOENIX answers on
   the DIRECT path instead (MAHORAGA's ``switch_agent``), an observable fallback
   that never counts as COMPLEX success (the task itself ends FAILED).
