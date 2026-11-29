@@ -59,6 +59,9 @@ jobs:
         run: uv run --locked python scripts/build_installer.py
 
       - name: Upload installer
+        # Pull requests still build the installer; only main and tags keep it, so
+        # ~150 MB per run does not fill the artifact quota.
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: phoenix-installer-windows-x64
