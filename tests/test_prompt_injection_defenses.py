@@ -1931,7 +1931,7 @@ PHX_123_124_PATHS = ("phoenix/tools/browser.py",)
 # merge resolution commit (the PR must merge with a merge commit so this
 # commit stays reachable). PHX-128 moved runtime.py to its own pin (below).
 PHX_125A_COMMIT = "c987efbb50a11bfee98da1c2b5eaabe0e4ed5317"
-PHX_125A_PATHS = ("phoenix/agents/mission_recovery.py",)
+PHX_125A_PATHS: tuple[str, ...] = ()  # mission_recovery.py moved to PHX-151
 # PHX-126 (ADR-200) intentionally changed capability_steps.py (a read_document
 # proposal for a plain-text file becomes PHOENIX's own read_text); it left the
 # PHX-125a block; PHX-125b also changed it, so it moved to the PHX-125b pin
@@ -2176,10 +2176,7 @@ PHX_148_PATHS = (
 # runtime.py left the PHX-147 pin.
 # document_files.py left the PHX-148 pin (preview raised to 2,000 characters).
 PHX_149_COMMIT = "ba61ec550016c11c461bd6a767f73290a6fdec0c"
-PHX_149_PATHS = (
-    "phoenix/agents/runtime.py",
-    "phoenix/tools/document_files.py",
-)
+PHX_149_PATHS = ("phoenix/tools/document_files.py",)
 # PHX-150 (ADR-330) gives triage and the planners their schema: control_steps.py left
 # PHX_145_PATHS, research_steps.py left PHX_148_PATHS, responders.py left
 # PHX_144_PATHS, triage.py left PHX_144_PATHS.
@@ -2189,6 +2186,13 @@ PHX_150_PATHS = (
     "phoenix/agents/research_steps.py",
     "phoenix/agents/responders.py",
     "phoenix/agents/triage.py",
+)
+# PHX-151 (ADR-331) retries a timed-out thinking generation with thinking off:
+# runtime.py left the PHX-149 pin, mission_recovery.py the PHX-125a pin.
+PHX_151_COMMIT = "98c9f0f6fc08638536e1974dfbe5b9337cdd5c22"
+PHX_151_PATHS = (
+    "phoenix/agents/mission_recovery.py",
+    "phoenix/agents/runtime.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
@@ -2285,6 +2289,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_148_PATHS
         and path not in PHX_149_PATHS
         and path not in PHX_150_PATHS
+        and path not in PHX_151_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
         and path not in PHX_147_PATHS
@@ -2351,6 +2356,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_148_COMMIT, path) for path in PHX_148_PATHS]
     baselines += [(PHX_149_COMMIT, path) for path in PHX_149_PATHS]
     baselines += [(PHX_150_COMMIT, path) for path in PHX_150_PATHS]
+    baselines += [(PHX_151_COMMIT, path) for path in PHX_151_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
