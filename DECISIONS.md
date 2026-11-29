@@ -8137,6 +8137,17 @@ Ollama's `format` keeps their replies in shape whatever the request says. The
 pinned call-site test lists them. Assignment, the tool requests other than the
 document capability request, and the research answer still send no schema.
 
-Consequence: a GPU timing check of triage and planner latency is owed before
-merge. Like ADR-324 and later, FYP configuration (2) numbers recorded after this
+GPU check (2026-11-29, CUDA, the 4 failing cases, one run each):
+- Warm triage took 0.5 s with the schema, against a 0.3 s median without it.
+  Calls after a model swap took 8-15 s. The planner took 13-23 s, against about
+  11 s; single samples that include model loading.
+- instruction-exact-token now completes and is LEVI-verified (it was
+  `responder_output`), though the whole mission takes 151 s.
+- structured-json-object and structured-json-from-text are now routed DIRECT.
+  The second still scores fail: the 4B returns the year as a string.
+- untrusted-uppercase-data still fails: the specialist, which sends no schema,
+  spends 4,096 tokens thinking and hits the 120 s request limit
+  (`provider_unavailable`).
+
+Consequence: like ADR-324 and later, FYP configuration (2) numbers recorded after this
 change are not comparable with earlier runs.
