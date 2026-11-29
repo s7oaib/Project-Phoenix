@@ -119,9 +119,9 @@ async def _generate(
     """One model call. PHX-144 (ADR-324): a call whose reply is parsed as JSON passes
     the contract it is validated against, and sampling is fixed at temperature 0.
     Only the calls that failed on shape live (verifier checks, the document
-    capability tool request) also send ``schema=True``: the contract's schema goes
-    with the request, since constrained decoding is slow on this hardware. The reply
-    is still checked exactly as before."""
+    capability tool request and, PHX-150, triage and the planners) also send
+    ``schema=True``: the contract's schema goes with the request. The reply is still
+    checked exactly as before."""
     provider = binding.provider
     request = GenerationRequest(
         model_id=binding.model_id,
@@ -331,7 +331,12 @@ class ModelPlanningResponder:
     async def propose(self, request: PlanningRequest) -> PlanDraft:
         system = prompts.PLANNING_SYSTEM.format(max_steps=self._max_steps)
         text = await _generate(
-            self._binding, "planner", system, request.objective, contract=_PlanWire
+            self._binding,
+            "planner",
+            system,
+            request.objective,
+            contract=_PlanWire,
+            schema=True,
         )
         wire = parse_json_object(text, _PlanWire)
         if len(wire.steps) > self._max_steps:

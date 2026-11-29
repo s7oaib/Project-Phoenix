@@ -2141,16 +2141,14 @@ PHX_141_FIX_PATHS = (  # server.py moved to the PHX-146 pin
 # had no pin. The ones left here are pinned at the PHX-144 review follow-up commit.
 PHX_144_COMMIT = "d80ab2f329665600e0d3dff06f305766a6070d98"
 PHX_144_PATHS = (
-    "phoenix/agents/responders.py",
     "phoenix/agents/retrieval_steps.py",
-    "phoenix/agents/triage.py",
     "phoenix/models/ollama.py",
     "phoenix/models/provider.py",
 )
 # PHX-145 (ADR-325) trims the tool output and candidate LEVI compares:
 # capability_steps.py, control_steps.py and tool_steps.py left the PHX-144 pin.
 PHX_145_COMMIT = "74cf64e6627060391d6a3d91969fb9de7b632d9d"
-PHX_145_PATHS = ("phoenix/agents/control_steps.py",)
+PHX_145_PATHS: tuple[str, ...] = ()
 # PHX-147 (ADR-327) added the stable mission code outside_workspace: tool_steps.py
 # (the check and ToolStepOutsideWorkspace), capability_steps.py (same check),
 # runtime.py (the code), mission_events.py (the allowlist) and ConnectedApp.tsx
@@ -2173,7 +2171,6 @@ PHX_148_COMMIT = "03dccb7b1247ab670cb92b4bda04d01928a6d69d"
 PHX_148_PATHS = (
     "phoenix/agents/capability_steps.py",
     "phoenix/agents/prompts.py",
-    "phoenix/agents/research_steps.py",
 )
 # PHX-149 (ADR-329) runs file-creating document steps on the 9B writer row:
 # runtime.py left the PHX-147 pin.
@@ -2182,6 +2179,16 @@ PHX_149_COMMIT = "ba61ec550016c11c461bd6a767f73290a6fdec0c"
 PHX_149_PATHS = (
     "phoenix/agents/runtime.py",
     "phoenix/tools/document_files.py",
+)
+# PHX-150 (ADR-330) gives triage and the planners their schema: control_steps.py left
+# PHX_145_PATHS, research_steps.py left PHX_148_PATHS, responders.py left
+# PHX_144_PATHS, triage.py left PHX_144_PATHS.
+PHX_150_COMMIT = "e103f26404029e72820398af636b5a3aaf8db9c8"
+PHX_150_PATHS = (
+    "phoenix/agents/control_steps.py",
+    "phoenix/agents/research_steps.py",
+    "phoenix/agents/responders.py",
+    "phoenix/agents/triage.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
@@ -2277,6 +2284,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_145_PATHS
         and path not in PHX_148_PATHS
         and path not in PHX_149_PATHS
+        and path not in PHX_150_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
         and path not in PHX_147_PATHS
@@ -2342,6 +2350,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_145_COMMIT, path) for path in PHX_145_PATHS]
     baselines += [(PHX_148_COMMIT, path) for path in PHX_148_PATHS]
     baselines += [(PHX_149_COMMIT, path) for path in PHX_149_PATHS]
+    baselines += [(PHX_150_COMMIT, path) for path in PHX_150_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
