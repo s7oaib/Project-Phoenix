@@ -58,10 +58,18 @@ jobs:
       - name: Build installer
         run: uv run --locked python scripts/build_installer.py
 
+      - name: Check installer was built
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe')) { throw 'No installer was built' }
+          if (-not (Test-Path 'build/phoenix-runtime/runtime-manifest.json')) { throw 'No runtime manifest' }
+
       - name: Upload installer
         # Pull requests still build the installer; only main and tags keep it, so
         # ~150 MB per run does not fill the artifact quota.
         if: github.event_name != 'pull_request'
+        # A full artifact quota must not fail a run that built the installer.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: phoenix-installer-windows-x64
