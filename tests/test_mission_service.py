@@ -578,6 +578,9 @@ def test_approve_stores_grant_and_linked_rerun_completes(
         return service, original, rerun
 
     service, original, rerun = run(scenario())
+    # PHX-152 (ADR-332): the approved re-run keeps the paused plan.
+    assert harness.provider.roles.count("planner") == 1
+    assert harness.provider.roles.count("assignment") == 1
     assert original.status == MissionStatus.SUPERSEDED
     assert original.finished_at is not None
     assert original.permission_request is not None
@@ -1587,3 +1590,24 @@ def test_list_missions_uses_a_fixed_number_of_queries(harness: Harness) -> None:
     assert len(records) == 6 and len(selects) == 2
     assert sum(r.permission_request is not None for r in records) == 3
     event.remove(harness.engine, "before_cursor_execute", count)
+
+
+def test_approval_replans_when_the_runtime_has_no_paused_plan(
+    harness: Harness,
+) -> None:
+    async def scenario() -> MissionRecord:
+        service = harness.service()
+        await service.start()
+        original = await waiting_mission(service)
+        assert original.permission_request is not None
+        # As after a restart or a model reload: the new runtime holds no plan.
+        service.use_runtime(harness.service()._runtime)
+        rerun_id = await service.approve(
+            original.permission_request.request.request_id, GrantDuration.SESSION
+        )
+        rerun = await settled(service, rerun_id)
+        await service.stop()
+        return rerun
+
+    assert run(scenario()).status == MissionStatus.COMPLETED
+    assert harness.provider.roles.count("planner") == 2

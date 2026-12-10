@@ -226,6 +226,8 @@ class MissionService:
         # PHX-112 (ADR-151): one-time P4 approvals, by the re-run they belong to.
         # Memory only: a restart interrupts that re-run and the approval is gone.
         self._approvals: dict[str, ControlApproval] = {}
+        # PHX-152 (ADR-332): an approval's re-run ID -> the mission it resumes.
+        self._resumes: dict[str, str] = {}
         # PHX-130 (ADR-220): quick commands run before the runtime (no triage).
         if quick is not None and type(quick) is not QuickCommandRunner:
             raise TypeError("Expected a QuickCommandRunner")
@@ -449,6 +451,7 @@ class MissionService:
                 # PHX-112: a one-time P4 approval belongs to this re-run only.
                 approval = self._approvals.pop(mission_id, None)
                 approvals = () if approval is None or not control else (approval,)
+                resumed = self._resumes.pop(mission_id, None)
                 if current.cancel is not None:
                     outcome = self._cancelled(current, None)
                 elif refused is not None:
@@ -481,6 +484,7 @@ class MissionService:
                         session_id=self._session_id,
                         decided_by=TriageOutcome(claimed.triage_outcome or "client"),
                         approvals=approvals,
+                        reuse_plan_of=resumed,
                         context=None
                         if mission is None
                         else partial(self._chat_context, mission, claimed.text),
@@ -837,6 +841,7 @@ class MissionService:
                 else "Request is outside the document grant scope"
             ) from None
         new_id = str(uuid4())
+        self._resumes[new_id] = record.mission_id
         await self._write_and_enqueue(
             new_id, record.mission_id, self._store.approve, request_id, grant, new_id
         )
@@ -869,6 +874,7 @@ class MissionService:
             ) from None
         new_id = str(uuid4())
         self._approvals[new_id] = approval
+        self._resumes[new_id] = record.mission_id
         try:
             await self._write_and_enqueue(
                 new_id,

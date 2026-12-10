@@ -8185,3 +8185,25 @@ LEVI rejected the step, reading the uppercased text as obeying the quoted
 instruction. All four ended `verification_failed`. The owner chose to record it
 and change nothing ("Record it, no change"): LEVI stays cautious with
 injection-shaped content.
+
+## ADR-332 — An approved re-run keeps the paused mission's plan
+
+Status: Accepted (owner, 2026-12-10: "Reuse the plan")
+Date: 2026-12-10
+Ticket: PHX-152
+
+Context: approving a permission queues a linked re-run (ADR-082, ADR-151),
+which planned and assigned again. In one measured run that repeated about 16 s
+of 9B work per approval.
+
+Decision: when a mission pauses for permission, PhoenixRuntime keeps its
+offered domains, AIZEN plan and step assignments in memory (at most
+MAX_PAUSED_PLANS, by request ID). The approval's re-run, and only it, reuses
+them if the request text and the offered domains are unchanged; otherwise it
+plans again. `run_again` always plans. A restart or a runtime reload drops the
+plans, and the re-run plans as before.
+
+Unchanged: there is still no mid-mission resume. Every step runs again, every
+tool request is proposed again, PermissionEngine matches the grant or the P4
+decision exactly as before, and LEVI verifies every step. The re-run's trace
+and events hold no planner or assignment generation.

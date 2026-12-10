@@ -209,6 +209,7 @@ from phoenix.agents.responders import (
     ModelStepAssignmentResponder,
     ResponderErrorCode,
     ResponderOutputError,
+    StepAssignments,
 )
 from phoenix.agents.retrieval_steps import (
     KNOWLEDGE_TOOL_ID,
@@ -302,6 +303,7 @@ FINAL_STEP_ID = "final"
 _path = TypeAdapter(OrchestrationPath)
 _identifier = TypeAdapter(Identifier)
 _T = TypeVar("_T")
+_Planned = tuple[tuple[RoutingDomain, ...], AizenPlan, StepAssignments]
 
 
 class _Value(BaseModel):
@@ -328,6 +330,8 @@ class ModelTierTable:
 
 # PHX-149 (ADR-329): the tier row for document steps that create a file.
 DOCUMENT_WRITER_ROLE = "document_writer"
+# PHX-152 (ADR-332): paused plans kept for approved re-runs; oldest dropped.
+MAX_PAUSED_PLANS = 32
 
 # PHX-134 (ADR-240): the tier of AIZEN's plan and PHOENIX's step assignment.
 PLANNER_TIER_ENV = "PHOENIX_PLANNER_TIER"
@@ -653,6 +657,9 @@ class _Evidence:
     knowledge: KnowledgeLedger = field(default_factory=KnowledgeLedger)
     # PHX-140 (ADR-264): the caller's conversation context for DIRECT/KAIDO.
     context: ContextSource | None = None
+    # PHX-152 (ADR-332): the offered domains, AIZEN plan and step assignments,
+    # kept if the mission pauses for permission.
+    planned: _Planned | None = None
 
     @property
     def recovery_actions(self) -> int:
@@ -767,6 +774,8 @@ class PhoenixRuntime:
     ) -> None:
         # PHX-132 (ADR-231): with partial_answers the DIRECT reply streams.
         self._partials = partial_answers
+        # PHX-152 (ADR-332): paused missions' plans by request ID; memory only.
+        self._paused: dict[str, tuple[str, _Planned]] = {}
         registry = (
             build_default_agent_registry() if agent_registry is None else agent_registry
         )
@@ -948,8 +957,11 @@ class PhoenixRuntime:
         decided_by: TriageOutcome = TriageOutcome.CLIENT,
         approvals: Sequence[ControlApproval] = (),
         context: ContextSource | None = None,
+        reuse_plan_of: str | None = None,
     ) -> MissionResult:
-        """grants and session_id are caller (user) evidence for document steps.
+        """reuse_plan_of (PHX-152) names the paused request this one re-runs.
+
+        grants and session_id are caller (user) evidence for document steps.
 
         PHX-112: with a ControlStepRunner, grants may also hold control-step
         grants (actor computer_control), and approvals the user's explicit
@@ -1012,6 +1024,11 @@ class PhoenixRuntime:
         mission = _Mission(task, control=mission_control)
         self._active[request.request_id] = mission
         evidence = _Evidence(directive, context=context)
+        paused = (
+            None if reuse_plan_of is None else self._paused.pop(reuse_plan_of, None)
+        )
+        if paused is not None and paused[0] == request.text:
+            evidence.planned = paused[1]
         if directive is not None:
             evidence.triage_outcome = decider
         events = MissionEvents(self._events, request.request_id)
@@ -1056,6 +1073,10 @@ class PhoenixRuntime:
                 responder_error=error.code,
             )
         except ToolPermissionRequired as pending:
+            if evidence.planned is not None:
+                self._paused[request.request_id] = (request.text, evidence.planned)
+                while len(self._paused) > MAX_PAUSED_PLANS:
+                    del self._paused[next(iter(self._paused))]
             # Non-terminal: the task waits; a rerun with a grant is a new mission.
             await _state_changed(events, evidence.settle(TaskState.WAITING_PERMISSION))
             return evidence.result(
@@ -1658,48 +1679,55 @@ class PhoenixRuntime:
         if self._knowledge is not None and await self._knowledge.available():
             domains = (*domains, RoutingDomain.KNOWLEDGE_RAG)
 
-        planning = PlanningRequest(
-            request_id=request.request_id, objective=request.text
-        )
+        # PHX-152 (ADR-332): an approved re-run keeps the paused plan while the
+        # same domains are on offer; otherwise AIZEN plans again.
+        reused = evidence.planned
         plan: AizenPlan | None = None
-        try:
-            async with asyncio.timeout(limits.planning_timeout_seconds):
-                async with _agent_phase(events, "strategist", "planner"):
-                    plan = await self._recovering(
-                        request,
-                        evidence,
-                        events,
-                        role=RecoveryRole.PLANNER,
-                        binding=self._control("strategist", health, evidence),
-                        attempt=lambda binding: self._planner.plan(
-                            planning,
-                            responder=self._planning_responder(
-                                binding, domains, limits.max_plan_steps
+        if reused is not None and reused[0] == domains:
+            _, plan, assignments = reused
+        else:
+            planning = PlanningRequest(
+                request_id=request.request_id, objective=request.text
+            )
+            try:
+                async with asyncio.timeout(limits.planning_timeout_seconds):
+                    async with _agent_phase(events, "strategist", "planner"):
+                        plan = await self._recovering(
+                            request,
+                            evidence,
+                            events,
+                            role=RecoveryRole.PLANNER,
+                            binding=self._control("strategist", health, evidence),
+                            attempt=lambda binding: self._planner.plan(
+                                planning,
+                                responder=self._planning_responder(
+                                    binding, domains, limits.max_plan_steps
+                                ),
                             ),
-                        ),
-                    )
-                async with _agent_phase(events, "phoenix", "assignment"):
-                    planned = plan
-                    assignments = await self._recovering(
-                        request,
-                        evidence,
-                        events,
-                        role=RecoveryRole.ASSIGNMENT,
-                        binding=self._control(
-                            "phoenix", health, evidence, tier="assignment"
-                        ),
-                        attempt=lambda binding: ModelStepAssignmentResponder(
-                            binding,
-                            self._guard,
-                            allowed_domains=domains,
-                            descriptions=self._descriptions,
-                        ).assign(planned),
-                    )
-        except ResponderOutputError as error:
-            if plan is not None or error.code != ResponderErrorCode.SCHEMA:
-                raise
-            # PHX-109: the plan failed its schema even after its retry.
-            return await self._direct_fallback(request, evidence, events, error)
+                        )
+                    async with _agent_phase(events, "phoenix", "assignment"):
+                        planned = plan
+                        assignments = await self._recovering(
+                            request,
+                            evidence,
+                            events,
+                            role=RecoveryRole.ASSIGNMENT,
+                            binding=self._control(
+                                "phoenix", health, evidence, tier="assignment"
+                            ),
+                            attempt=lambda binding: ModelStepAssignmentResponder(
+                                binding,
+                                self._guard,
+                                allowed_domains=domains,
+                                descriptions=self._descriptions,
+                            ).assign(planned),
+                        )
+            except ResponderOutputError as error:
+                if plan is not None or error.code != ResponderErrorCode.SCHEMA:
+                    raise
+                # PHX-109: the plan failed its schema even after its retry.
+                return await self._direct_fallback(request, evidence, events, error)
+        evidence.planned = (domains, plan, assignments)
 
         routes = {
             item.step_id: self._route(item.domain, health)
