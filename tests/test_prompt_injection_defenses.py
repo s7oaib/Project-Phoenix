@@ -2165,10 +2165,7 @@ PHX_147_PATHS = (
 # Re-pinned at the merge of main (#123): capability_steps.py carries PHX-147
 # too and left the PHX-147 pin.
 PHX_148_COMMIT = "03dccb7b1247ab670cb92b4bda04d01928a6d69d"
-PHX_148_PATHS = (
-    "phoenix/agents/capability_steps.py",
-    "phoenix/agents/prompts.py",
-)
+PHX_148_PATHS = ("phoenix/agents/capability_steps.py",)
 # PHX-149 (ADR-329) runs file-creating document steps on the 9B writer row:
 # runtime.py left the PHX-147 pin.
 # document_files.py left the PHX-148 pin (preview raised to 2,000 characters).
@@ -2195,6 +2192,10 @@ PHX_152_PATHS = (
     "phoenix/agents/runtime.py",
     "phoenix/api/missions.py",
 )
+# PHX-153 (ADR-333) rewords one line of the combined planner (phoenix-prompts-v9):
+# prompts.py left the PHX-148 pin.
+PHX_153_COMMIT = "2db1b78aff4351d898336d7ad13a1724167cd84f"
+PHX_153_PATHS = ("phoenix/agents/prompts.py",)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
@@ -2292,6 +2293,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_150_PATHS
         and path not in PHX_151_PATHS
         and path not in PHX_152_PATHS
+        and path not in PHX_153_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
         and path not in PHX_147_PATHS
@@ -2360,6 +2362,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_150_COMMIT, path) for path in PHX_150_PATHS]
     baselines += [(PHX_151_COMMIT, path) for path in PHX_151_PATHS]
     baselines += [(PHX_152_COMMIT, path) for path in PHX_152_PATHS]
+    baselines += [(PHX_153_COMMIT, path) for path in PHX_153_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
