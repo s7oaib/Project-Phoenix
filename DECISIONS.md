@@ -8207,3 +8207,26 @@ Unchanged: there is still no mid-mission resume. Every step runs again, every
 tool request is proposed again, PermissionEngine matches the grant or the P4
 decision exactly as before, and LEVI verifies every step. The re-run's trace
 and events hold no planner or assignment generation.
+
+## ADR-333 — The combined planner's reasoning step must be a concrete instruction
+
+Status: Accepted (owner, 2026-12-12: "Approve A, build it")
+Date: 2026-12-12
+Ticket: PHX-153
+
+Context: given a pure reasoning request, the 9B planner often wrote the list
+line "reasoning and writing text alone" as the step objective. The 4B specialist
+then thought until its 4,096-token limit and returned nothing in 2 of 3 replays
+(about 90 s), after which PHX-151 retried with thinking off. Turning thinking
+off for specialists is worse: 12 of 24 correct against 21 of 24 on 12 checkable
+questions.
+
+Decision: `phoenix-prompts-v9` changes one line of `COMBINED_PLANNING_SYSTEM`:
+"- reasoning and writing text alone (write it as a concrete instruction that
+names what to work out, for example "State the project codename from the
+earlier step")". Every other constant is unchanged. On 12 requests (9B,
+temperature 0, schema on) 3 plans had a copied step before and 0 after. A clear
+step took 43 to 56 s on the specialist in 3 of 3 replays.
+
+Limits: other planner prompts carry no such list and are unchanged. The saving
+is on such steps only; thinking time itself remains.
