@@ -712,7 +712,7 @@ def test_assignment_without_its_own_tier_row_uses_the_phoenix_row() -> None:
 def test_prompt_set_is_versioned_with_role_markers() -> None:
     # PHX-121 (ADR-166): v6 adds the combined planner, which keeps the planner
     # marker as another alternative to PLANNING_SYSTEM.
-    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v8"  # PHX-148
+    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v9"  # PHX-153
     assert prompts.COMBINED_PLANNING_SYSTEM.splitlines()[0] == "PHOENIX ROLE: planner"
     systems = (
         prompts.KNOWLEDGE_ANSWER_SYSTEM,
@@ -955,6 +955,9 @@ V7_CHANGED_SHA256 = {"ASSIGNMENT_SYSTEM": "1ff0bd273d2dced45caabe5ea77c729a"}
 # PHX-148 (ADR-328): phoenix-prompts-v8 adds only the document step's retry note
 # (owner-gated text); every v7 constant is unchanged.
 V8_PROMPT_SHA256 = {"DOCUMENT_CREATE_RETRY": "114c0510503593e576591fe004cc288b"}
+# PHX-153 (ADR-333): phoenix-prompts-v9 changes only the reasoning line of the
+# combined planner (owner-approved text); every other v8 constant is unchanged.
+V9_CHANGED_SHA256 = {"COMBINED_PLANNING_SYSTEM": "526c98b7253d8ef32d3d97889f7c7690"}
 
 
 def test_v7_renders_each_rule_only_when_relevant() -> None:
@@ -995,7 +998,7 @@ def test_v6_adds_only_the_combined_planner() -> None:
     # PHX-121 (ADR-166): every v5 constant is pinned above and unchanged; v6
     # adds exactly these texts, which keep the planner's reply contract.
     for name, digest in V6_PROMPT_SHA256.items():
-        assert digest_of(getattr(prompts, name)) == digest, name
+        assert digest_of(getattr(prompts, name)) == V9_CHANGED_SHA256.get(name, digest)
     assert list(prompts.COMBINED_PLANNING_LINES) == list(V6_LINES_SHA256)
     for key, digest in V6_LINES_SHA256.items():
         line = prompts.COMBINED_PLANNING_LINES[key]
