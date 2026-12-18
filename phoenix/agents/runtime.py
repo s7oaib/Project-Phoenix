@@ -75,6 +75,7 @@ yet, so every registered candidate is treated as resource eligible.
 
 import asyncio
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -304,6 +305,38 @@ _path = TypeAdapter(OrchestrationPath)
 _identifier = TypeAdapter(Identifier)
 _T = TypeVar("_T")
 _Planned = tuple[tuple[RoutingDomain, ...], AizenPlan, StepAssignments]
+
+
+_FILE_NAME = re.compile(r"\w\.[A-Za-z0-9]{2,5}\b")
+
+
+def _uploaded_to_knowledge(
+    plan: AizenPlan,
+    assignments: StepAssignments,
+    domains: tuple[RoutingDomain, ...],
+) -> StepAssignments:
+    """PHX-154 (ADR-334): a step that reads "uploaded" material, and names no
+    workspace or file, searches the uploads, not the workspace. Applies only
+    when knowledge search is offered; every other assignment is unchanged."""
+    if RoutingDomain.KNOWLEDGE_RAG not in domains:
+        return assignments
+    uploads = {
+        step.step_id
+        for step in plan.steps
+        if re.search(r"\buploaded\b", step.objective, re.IGNORECASE)
+        and not re.search(r"\bworkspace\b", step.objective, re.IGNORECASE)
+        and not _FILE_NAME.search(step.objective)
+    }
+    return assignments.model_copy(
+        update={
+            "assignments": tuple(
+                item.model_copy(update={"domain": RoutingDomain.KNOWLEDGE_RAG})
+                if item.step_id in uploads and item.domain == RoutingDomain.DOCUMENTS
+                else item
+                for item in assignments.assignments
+            )
+        }
+    )
 
 
 class _Value(BaseModel):
@@ -1727,6 +1760,7 @@ class PhoenixRuntime:
                     raise
                 # PHX-109: the plan failed its schema even after its retry.
                 return await self._direct_fallback(request, evidence, events, error)
+        assignments = _uploaded_to_knowledge(plan, assignments, domains)
         evidence.planned = (domains, plan, assignments)
 
         routes = {

@@ -36,7 +36,7 @@ prompts are phrased. A model can only propose a tool request; PHOENIX,
 ToolRegistry and PermissionEngine decide.
 """
 
-PROMPT_SET_VERSION = "phoenix-prompts-v9"
+PROMPT_SET_VERSION = "phoenix-prompts-v10"
 
 TRIAGE_SYSTEM = """PHOENIX ROLE: triage
 You are PHOENIX deciding how to handle one user request. The user's message is
@@ -83,13 +83,14 @@ names above.
 # byte-identical to v6.
 ASSIGNMENT_DOCUMENTS_RULE = (
     'If "documents" is one of the allowed domains, assign every step that reads a\n'
-    'file, lists a directory or inspects a file\'s metadata to "documents".\n'
+    'workspace file, lists a directory or inspects a file\'s metadata to "documents".\n'
 )
 
 ASSIGNMENT_KNOWLEDGE_RULE = (
     'If "knowledge_rag" is one of the allowed domains, assign every step that looks\n'
-    "up, searches or reads the user's uploaded documents or saved memories to\n"
-    '"knowledge_rag".\n'
+    "up, searches or reads a document the user uploaded, or their saved memories, to\n"
+    '"knowledge_rag", even when the step says read and does not name a workspace\n'
+    "file.\n"
 )
 
 DOMAIN_DESCRIPTIONS = {
