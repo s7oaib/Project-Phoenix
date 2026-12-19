@@ -8256,3 +8256,27 @@ offered. It runs on every assignment, including a reused plan (ADR-332).
 Limits: small test set. A step that mentions neither "uploaded" nor a file name
 is unchanged. The grant and permission checks are untouched: `knowledge_rag`
 steps use the existing retrieval path.
+
+## ADR-335 — A browser click step gets one retry, and no copyable example
+
+Status: Accepted (owner, 2026-12-19: "Example plus retry")
+Date: 2026-12-19
+Ticket: PHX-155
+
+Context: audit check E2 ("open example.com and click the link") failed in every
+audit. The 4B control specialist returned, character for character, the runnable
+example that ended `CONTROL_SPECIALIST_SYSTEM` (navigate example.com plus
+read_page), so it never proposed a click and LEVI rightly rejected the step.
+
+Decision: `phoenix-control-prompts-v2`. The final example of
+`CONTROL_SPECIALIST_SYSTEM` becomes the placeholder
+`{"control_request": {"actions": [<the action objects you propose, in order>]}}`.
+`CONTROL_CLICK_RETRY` is a new note sent with one retry when the step objective
+contains the word click and the first proposal has no browser click action,
+as PHX-148 does for file creation (ADR-328). If the retry still has no click the
+step goes on as before and LEVI rejects it. Nothing else changes: the click is
+still P4, still needs the explicit approval of ADR-151, and the action shapes
+and checks are unchanged.
+
+Limits: one retry only; the retry guesses a selector from the page the model has
+not yet seen. The main phoenix-prompts set is unchanged.

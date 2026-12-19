@@ -12,7 +12,7 @@ however these prompts are phrased: a model can only propose actions; PHOENIX,
 ToolRegistry and PermissionEngine decide, and the user approves (INV-003).
 """
 
-CONTROL_PROMPT_SET_VERSION = "phoenix-control-prompts-v1"
+CONTROL_PROMPT_SET_VERSION = "phoenix-control-prompts-v2"
 
 # Replaces PLANNING_SYSTEM only when computer-control steps are enabled.
 CONTROL_PLANNING_SYSTEM = """PHOENIX ROLE: planner
@@ -67,8 +67,18 @@ needs "automation_id" or "name" (or both). "window_title" is the window's exact
 title. PHOENIX and the user decide whether each action runs; do not claim or
 grant any permission or approval.
 Reply with exactly one JSON object and nothing else, in this form:
-{{"control_request": {{"actions": [{{"tool": "browser", "operation": "navigate",
-"url": "https://example.com"}}, {{"tool": "browser", "operation": "read_page"}}]}}}}"""
+{{"control_request": {{"actions": [<the action objects you propose, in order>]}}}}"""
+
+# PHX-155 (v2): PHOENIX's note on the control step's one retry, placed before the
+# guarded data block, when the objective asks for a click and the first proposal
+# had no click action.
+CONTROL_CLICK_RETRY = (
+    "PHOENIX rejected your previous proposal: this step's objective asks for a\n"
+    "click, so include a browser click action with the selector of the element to\n"
+    "click, after the navigate and read_page actions it needs. You have not seen the\n"
+    "page yet, so use a plain tag selector such as a for a link, not a guessed\n"
+    "address or class."
+)
 
 CONTROL_ANSWER_SYSTEM = """PHOENIX ROLE: control_answer
 You are PHOENIX's computer-control specialist. PHOENIX ran the permitted actions
