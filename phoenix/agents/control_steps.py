@@ -544,6 +544,17 @@ class _ControlEnvelope(_WireModel):
     control_request: _ControlRequestWire
 
 
+_CLICK_WORD = re.compile(r"\bclick(?:s|ed|ing)?\b", re.IGNORECASE)
+
+
+def _misses_click(objective: str, wire: _ControlRequestWire) -> bool:
+    """PHX-155: the step asks for a click but no proposed action is one."""
+    return bool(_CLICK_WORD.search(objective)) and not any(
+        action.tool == "browser" and action.operation == "click"
+        for action in wire.actions
+    )
+
+
 # Fields each proposed operation must (and may only) carry.
 _SHAPES: Mapping[tuple[str, str], tuple[frozenset[str], frozenset[str]]] = (
     MappingProxyType(
@@ -766,26 +777,35 @@ class ControlStepRunner:
             f"Expected output:\n{handoff.expected_output_schema}",
         )
         boundary = f"{handoff.task_id}:{handoff.step_id}"
-        proposal = await _generate(
-            binding,
-            "control_specialist",
-            control_prompts.CONTROL_SPECIALIST_SYSTEM.format(
-                max_actions=MAX_CONTROL_ACTIONS
-            ),
-            "\n\n".join(
-                (
-                    *fixed,
-                    _guarded(
-                        guard,
-                        f"{boundary}:control",
-                        control_prompts.CONTROL_TOOL_TASK,
-                        (objective, *prior),
-                    ),
-                )
-            ),
-            contract=_ControlEnvelope,
-        )
+
+        async def propose(*notes: str) -> str:
+            return await _generate(
+                binding,
+                "control_specialist",
+                control_prompts.CONTROL_SPECIALIST_SYSTEM.format(
+                    max_actions=MAX_CONTROL_ACTIONS
+                ),
+                "\n\n".join(
+                    (
+                        *fixed,
+                        *notes,
+                        _guarded(
+                            guard,
+                            f"{boundary}:control",
+                            control_prompts.CONTROL_TOOL_TASK,
+                            (objective, *prior),
+                        ),
+                    )
+                ),
+                contract=_ControlEnvelope,
+            )
+
+        proposal = await propose()
         wire = parse_json_object(proposal, _ControlEnvelope).control_request
+        if _misses_click(handoff.objective, wire):
+            # PHX-155 (ADR-335): one retry, with PHOENIX's reason.
+            proposal = await propose(control_prompts.CONTROL_CLICK_RETRY)
+            wire = parse_json_object(proposal, _ControlEnvelope).control_request
         if len(wire.actions) > MAX_CONTROL_ACTIONS:
             raise ResponderOutputError(ResponderErrorCode.SCHEMA)
         for action in wire.actions:

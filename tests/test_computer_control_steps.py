@@ -946,6 +946,31 @@ def test_click_step_that_only_navigated_and_read_fails_levi(rig: Rig) -> None:
     assert called(rig, "click") == []
 
 
+def test_a_click_step_with_no_click_gets_one_retry_with_a_reason(rig: Rig) -> None:
+    # PHX-155 (ADR-335): the first proposal has no click, the retry has one.
+    calls: list[str] = []
+
+    def reply(request: GenerationRequest) -> str:
+        calls.append(request.messages[-1].text)
+        return (
+            actions(navigate(), READ) if len(calls) == 1 else actions(navigate(), CLICK)
+        )
+
+    rig.provider.replies["planner"] = step_plan("Open the page and click its link.")
+    rig.provider.replies["control_specialist"] = reply
+    result = mission(rig, rig.browser_grants(read=False), text=CLICK_REQUEST)
+    assert result.kind == MissionKind.WAITING_PERMISSION
+    assert len(calls) == 2
+    assert control_prompts.CONTROL_CLICK_RETRY not in calls[0]
+    assert control_prompts.CONTROL_CLICK_RETRY in calls[1]
+
+
+def test_a_step_without_a_click_is_proposed_once(rig: Rig) -> None:
+    result = mission(rig, rig.browser_grants())
+    assert result.kind == MissionKind.COMPLETED
+    assert rig.provider.roles().count("control_specialist") == 1
+
+
 def test_control_mission_asking_for_a_click_never_made_fails(rig: Rig) -> None:
     # The planned step only reads: the final answer fails instead.
     result = mission(rig, rig.browser_grants(), text=CLICK_REQUEST)
@@ -2021,12 +2046,13 @@ def test_p3_control_grants_last_for_the_session_only(rig: Rig) -> None:
 # ("Owner approval needed"); any change needs a new review.
 CONTROL_PROMPT_SHA256 = {
     "CONTROL_ANSWER_SYSTEM": "c55ce0e3e0247d8d79e7d6920847c3aa",
+    "CONTROL_CLICK_RETRY": "32fc9862e6c8a20f0e8b1191181dd680",
     "CONTROL_ANSWER_TASK": "31166deedec2e119d961bab3443dc621",
     "CONTROL_CANDIDATE_TASK": "2830fab9c04feae3e60ddcd47490adb4",
     "CONTROL_DOMAIN_DESCRIPTION": "5f72e5536e2c7f9fabd1e4e99b8e88ad",
     "CONTROL_PLANNING_SYSTEM": "d696a0d84e25f614a6c67da04203e952",
-    "CONTROL_PROMPT_SET_VERSION": "4ef69a6497d364f56d77546cf2db05cb",
-    "CONTROL_SPECIALIST_SYSTEM": "1819a0157188a6e6094f793cb987f4fe",
+    "CONTROL_PROMPT_SET_VERSION": "be2629bfcb87bcda7ee5d3b27aec0bee",
+    "CONTROL_SPECIALIST_SYSTEM": "0445b81a963fc64e584acaacf5432a26",
     "CONTROL_STEP_COMPLETION_RULE": "200955a655929636695448daf9606519",
     "CONTROL_STEP_EXPECTED_OUTPUT": "191c166d72ed62f7e92aa8cc1a009712",
     "CONTROL_TOOL_TASK": "fb162545aeb8760b480e4743cfefd9a2",
@@ -2035,7 +2061,7 @@ CONTROL_PROMPT_SHA256 = {
 
 
 def test_approved_control_prompts_are_separate_and_role_marked() -> None:
-    assert control_prompts.CONTROL_PROMPT_SET_VERSION == "phoenix-control-prompts-v1"
+    assert control_prompts.CONTROL_PROMPT_SET_VERSION == "phoenix-control-prompts-v2"
     roles = {
         "CONTROL_PLANNING_SYSTEM": "planner",
         "CONTROL_SPECIALIST_SYSTEM": "control_specialist",
