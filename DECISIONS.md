@@ -8230,3 +8230,29 @@ step took 43 to 56 s on the specialist in 3 of 3 replays.
 
 Limits: other planner prompts carry no such list and are unchanged. The saving
 is on such steps only; thinking time itself remains.
+
+## ADR-334 — Uploaded documents are assigned to knowledge search
+
+Status: Accepted (owner, 2026-12-19: wording plus code backup)
+Date: 2026-12-19
+Ticket: PHX-154
+
+Context: audit check D1 ("according to my uploaded report ...") failed in every
+audit. The planner kept "uploaded" in the step ("Read the text of the uploaded
+report"), but the assignment rule sent every step that reads a file to
+`documents`, so the workspace reader invented a file name. With the current
+rules 0 of 6 uploaded-document steps went to `knowledge_rag`.
+
+Decision: `phoenix-prompts-v10` rewords the two assignment rules only. The
+documents rule now covers a "workspace file"; the knowledge rule covers "a
+document the user uploaded, or their saved memories ... even when the step says
+read and does not name a workspace file". On 12 steps (6 uploaded, 6 workspace,
+one workspace file named uploaded-notes.txt) the new rules assigned 12 of 12
+correctly (old rules 6 of 12). As a code backup, `_uploaded_to_knowledge` moves
+a `documents` step to `knowledge_rag` when its objective says "uploaded" and
+contains neither "workspace" nor a file name, and only when knowledge search is
+offered. It runs on every assignment, including a reused plan (ADR-332).
+
+Limits: small test set. A step that mentions neither "uploaded" nor a file name
+is unchanged. The grant and permission checks are untouched: `knowledge_rag`
+steps use the existing retrieval path.

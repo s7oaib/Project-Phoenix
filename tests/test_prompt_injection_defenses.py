@@ -2188,14 +2188,18 @@ PHX_151_PATHS = ("phoenix/agents/mission_recovery.py",)
 # PHX-152 (ADR-332) keeps a paused mission's plan for its approved re-run:
 # runtime.py left the PHX-151 pin, api/missions.py the PHX-140 pin.
 PHX_152_COMMIT = "8703c01d5796bb7acfc58a314eac74bc549f52bf"
-PHX_152_PATHS = (
-    "phoenix/agents/runtime.py",
-    "phoenix/api/missions.py",
-)
+PHX_152_PATHS = ("phoenix/api/missions.py",)
 # PHX-153 (ADR-333) rewords one line of the combined planner (phoenix-prompts-v9):
 # prompts.py left the PHX-148 pin.
 PHX_153_COMMIT = "2db1b78aff4351d898336d7ad13a1724167cd84f"
-PHX_153_PATHS = ("phoenix/agents/prompts.py",)
+PHX_153_PATHS: tuple[str, ...] = ()
+# PHX-154 (ADR-334) rewords the two assignment rules and routes "uploaded" steps
+# to knowledge search: prompts.py left the PHX-153 pin, runtime.py the PHX-152 pin.
+PHX_154_COMMIT = "0b5cbd6400cba77bde819f3543a9183ab2687c55"
+PHX_154_PATHS = (
+    "phoenix/agents/prompts.py",
+    "phoenix/agents/runtime.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
@@ -2294,6 +2298,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_151_PATHS
         and path not in PHX_152_PATHS
         and path not in PHX_153_PATHS
+        and path not in PHX_154_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
         and path not in PHX_147_PATHS
@@ -2363,6 +2368,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_151_COMMIT, path) for path in PHX_151_PATHS]
     baselines += [(PHX_152_COMMIT, path) for path in PHX_152_PATHS]
     baselines += [(PHX_153_COMMIT, path) for path in PHX_153_PATHS]
+    baselines += [(PHX_154_COMMIT, path) for path in PHX_154_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]

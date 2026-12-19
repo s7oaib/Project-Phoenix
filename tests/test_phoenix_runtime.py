@@ -23,7 +23,13 @@ from phoenix.agents.orchestrator import (
     OrchestrationPath,
     PhoenixRequest,
 )
-from phoenix.agents.responders import ResponderErrorCode, assignment_system
+from phoenix.agents.planner import AizenPlan, PlanStep
+from phoenix.agents.responders import (
+    ResponderErrorCode,
+    StepAssignment,
+    StepAssignments,
+    assignment_system,
+)
 from phoenix.agents.router import RoutingDomain
 from phoenix.agents.runtime import (
     DuplicateMissionError,
@@ -712,7 +718,7 @@ def test_assignment_without_its_own_tier_row_uses_the_phoenix_row() -> None:
 def test_prompt_set_is_versioned_with_role_markers() -> None:
     # PHX-121 (ADR-166): v6 adds the combined planner, which keeps the planner
     # marker as another alternative to PLANNING_SYSTEM.
-    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v9"  # PHX-153
+    assert prompts.PROMPT_SET_VERSION == "phoenix-prompts-v10"  # PHX-154
     assert prompts.COMBINED_PLANNING_SYSTEM.splitlines()[0] == "PHOENIX ROLE: planner"
     systems = (
         prompts.KNOWLEDGE_ANSWER_SYSTEM,
@@ -776,7 +782,7 @@ V2_PROMPT_SHA256 = {
 V3_CHANGED = {"ASSIGNMENT_SYSTEM"}
 DOCUMENTS_RULE = (
     'If "documents" is one of the allowed domains, assign every step that reads a\n'
-    'file, lists a directory or inspects a file\'s metadata to "documents".\n'
+    'workspace file, lists a directory or inspects a file\'s metadata to "documents".\n'
 )
 
 
@@ -955,6 +961,12 @@ V7_CHANGED_SHA256 = {"ASSIGNMENT_SYSTEM": "1ff0bd273d2dced45caabe5ea77c729a"}
 # PHX-148 (ADR-328): phoenix-prompts-v8 adds only the document step's retry note
 # (owner-gated text); every v7 constant is unchanged.
 V8_PROMPT_SHA256 = {"DOCUMENT_CREATE_RETRY": "114c0510503593e576591fe004cc288b"}
+# PHX-154 (ADR-334): phoenix-prompts-v10 rewords the two assignment rules only
+# (owner-approved text); every other constant is unchanged.
+V10_CHANGED_SHA256 = {
+    "ASSIGNMENT_DOCUMENTS_RULE": "c08fd8d6363c9acb522e11afac0a8f58",
+    "ASSIGNMENT_KNOWLEDGE_RULE": "4a7915256ae5281267ec03ab34851f50",
+}
 # PHX-153 (ADR-333): phoenix-prompts-v9 changes only the reasoning line of the
 # combined planner (owner-approved text); every other v8 constant is unchanged.
 V9_CHANGED_SHA256 = {"COMBINED_PLANNING_SYSTEM": "526c98b7253d8ef32d3d97889f7c7690"}
@@ -962,6 +974,7 @@ V9_CHANGED_SHA256 = {"COMBINED_PLANNING_SYSTEM": "526c98b7253d8ef32d3d97889f7c76
 
 def test_v7_renders_each_rule_only_when_relevant() -> None:
     for name, digest in {**V7_PROMPT_SHA256, **V7_CHANGED_SHA256}.items():
+        digest = V10_CHANGED_SHA256.get(name, digest)
         assert digest_of(getattr(prompts, name)) == digest, name
     base = (RoutingDomain.INTELLIGENCE, RoutingDomain.SCENARIO_ANALYSIS)
     plain = assignment_system(base, prompts.DOMAIN_DESCRIPTIONS)
@@ -1038,13 +1051,11 @@ def test_v4_adds_only_triage_and_keeps_every_v3_constant() -> None:
         # PHX-125 (v7) ASSIGNMENT_SYSTEM only.
         expected = {**V5_CHANGED_SHA256, **V7_CHANGED_SHA256}.get(name, digest)
         assert digest_of(getattr(prompts, name)) == expected, name
-    # Rendered with "documents" offered, v7's assignment prompt is v3's.
+    # Rendered with "documents" offered and the v9 rule text, v7's assignment
+    # prompt is v3's (v10 only inserts the word "workspace" in that rule).
+    v9_rule = prompts.ASSIGNMENT_DOCUMENTS_RULE.replace("a\nworkspace file", "a\nfile")
     assert (
-        digest_of(
-            prompts.ASSIGNMENT_SYSTEM.replace(
-                "{rules}", prompts.ASSIGNMENT_DOCUMENTS_RULE
-            )
-        )
+        digest_of(prompts.ASSIGNMENT_SYSTEM.replace("{rules}", v9_rule))
         == V3_PROMPT_SHA256["ASSIGNMENT_SYSTEM"]
     )
     assert digest_of(prompts.TRIAGE_SYSTEM) == V4_TRIAGE_SHA256
@@ -1447,3 +1458,54 @@ def test_intermediate_verifiers_do_not_enforce_the_final_answer_format() -> None
         assert "applies to PHOENIX's final answer" not in flat(system)
     for name, digest in V3_UNCHANGED_SHA256.items():
         assert digest_of(getattr(prompts, name)) == digest, name
+
+
+_OFFERED = (RoutingDomain.INTELLIGENCE, RoutingDomain.DOCUMENTS)
+
+
+def _routed(
+    objective: str, domain: RoutingDomain, offered: tuple[RoutingDomain, ...]
+) -> RoutingDomain:
+    from phoenix.agents.runtime import _uploaded_to_knowledge
+
+    plan = AizenPlan(
+        request_id="r1", steps=(PlanStep(step_id="s1", objective=objective),)
+    )
+    given = StepAssignments(
+        request_id="r1", assignments=(StepAssignment(step_id="s1", domain=domain),)
+    )
+    return _uploaded_to_knowledge(plan, given, offered).assignments[0].domain
+
+
+@pytest.mark.parametrize(
+    ("objective", "expected"),
+    [
+        ("Read the text of the uploaded harbour report.", RoutingDomain.KNOWLEDGE_RAG),
+        (
+            "Read the UPLOADED contract to find the deadline",
+            RoutingDomain.KNOWLEDGE_RAG,
+        ),
+        ("Read uploaded-notes.txt in the workspace", RoutingDomain.DOCUMENTS),
+        ("Read the uploaded report.pdf", RoutingDomain.DOCUMENTS),
+        ("Read the text of project-notes.txt", RoutingDomain.DOCUMENTS),
+        ("Read the document I loaded earlier", RoutingDomain.DOCUMENTS),
+    ],
+)
+def test_uploaded_steps_go_to_knowledge_only_when_it_is_offered(
+    objective: str, expected: RoutingDomain
+) -> None:
+    # PHX-154 (ADR-334): the documents domain keeps workspace and named files.
+    offered = (*_OFFERED, RoutingDomain.KNOWLEDGE_RAG)
+    assert _routed(objective, RoutingDomain.DOCUMENTS, offered) == expected
+    # Without a knowledge source nothing moves.
+    assert _routed(objective, RoutingDomain.DOCUMENTS, _OFFERED) == (
+        RoutingDomain.DOCUMENTS
+    )
+
+
+def test_only_documents_steps_move_to_knowledge() -> None:
+    offered = (*_OFFERED, RoutingDomain.KNOWLEDGE_RAG)
+    text = "Explain the uploaded report in simple words"
+    assert _routed(text, RoutingDomain.INTELLIGENCE, offered) == (
+        RoutingDomain.INTELLIGENCE
+    )
