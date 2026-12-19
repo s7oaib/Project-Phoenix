@@ -75,7 +75,9 @@ Reply with exactly one JSON object and nothing else, in this form:
 CONTROL_CLICK_RETRY = (
     "PHOENIX rejected your previous proposal: this step's objective asks for a\n"
     "click, so include a browser click action with the selector of the element to\n"
-    "click, after the navigate and read_page actions it needs."
+    "click, after the navigate and read_page actions it needs. You have not seen the\n"
+    "page yet, so use a plain tag selector such as a for a link, not a guessed\n"
+    "address or class."
 )
 
 CONTROL_ANSWER_SYSTEM = """PHOENIX ROLE: control_answer

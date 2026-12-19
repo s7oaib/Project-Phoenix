@@ -2046,7 +2046,7 @@ def test_p3_control_grants_last_for_the_session_only(rig: Rig) -> None:
 # ("Owner approval needed"); any change needs a new review.
 CONTROL_PROMPT_SHA256 = {
     "CONTROL_ANSWER_SYSTEM": "c55ce0e3e0247d8d79e7d6920847c3aa",
-    "CONTROL_CLICK_RETRY": "32fc9862e6c8a20f0e8b1191181dd680",
+    "CONTROL_CLICK_RETRY": "c1db3b17c51ee0deac912a6d52edea63",
     "CONTROL_ANSWER_TASK": "31166deedec2e119d961bab3443dc621",
     "CONTROL_CANDIDATE_TASK": "2830fab9c04feae3e60ddcd47490adb4",
     "CONTROL_DOMAIN_DESCRIPTION": "5f72e5536e2c7f9fabd1e4e99b8e88ad",
