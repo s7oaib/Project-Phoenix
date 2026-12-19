@@ -2200,9 +2200,12 @@ PHX_154_PATHS = (
     "phoenix/agents/runtime.py",
 )
 # PHX-155 (ADR-335) gives a browser click step one retry: control_steps.py left
-# the PHX-150 pin.
+# the PHX-150 pin; control_prompts.py was unpinned (compared with origin/main).
 PHX_155_COMMIT = "b708f3951e8defbc0e0ca9d3a3d65b23f2931f70"
-PHX_155_PATHS = ("phoenix/agents/control_steps.py",)
+PHX_155_PATHS = (
+    "phoenix/agents/control_prompts.py",
+    "phoenix/agents/control_steps.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
