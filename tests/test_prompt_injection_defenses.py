@@ -2201,7 +2201,7 @@ PHX_154_PATHS = (
 )
 # PHX-155 (ADR-335) gives a browser click step one retry: control_steps.py left
 # the PHX-150 pin; control_prompts.py was unpinned (compared with origin/main).
-PHX_155_COMMIT = "b708f3951e8defbc0e0ca9d3a3d65b23f2931f70"
+PHX_155_COMMIT = "7c136affa6ba899cb44b0241ee24a867684e9bd5"
 PHX_155_PATHS = (
     "phoenix/agents/control_prompts.py",
     "phoenix/agents/control_steps.py",
