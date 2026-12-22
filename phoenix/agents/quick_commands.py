@@ -323,6 +323,8 @@ class QuickKind(StrEnum):
     SUMMARIZE_YOUTUBE = "summarize_youtube"
     # One or more steps in PHOENIX's own browser window.
     BROWSER_WINDOW = "browser_window"
+    # A local question back: two files match the spoken name.
+    WHICH_FILE = "which_file"
 
 
 # PHX-133: local answers (no tool) and app launches (desktop.open_app).

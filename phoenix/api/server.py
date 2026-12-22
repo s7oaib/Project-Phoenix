@@ -119,7 +119,7 @@ from phoenix.api.security import (
     install_local_api_security,
 )
 from phoenix.api.voice import ComponentFactory, VoiceService, health_probes
-from phoenix.api.workspace import WorkspaceService
+from phoenix.api.workspace import WorkspaceService, WorkspaceStatus
 from phoenix.core.config import AppSettings
 from phoenix.core.event_bus import EventBus
 from phoenix.models.embeddings import EmbeddingProvider
@@ -163,6 +163,7 @@ from phoenix.tools.document_files import (
     DocumentFileTool,
     document_file_tool_definitions,
 )
+from phoenix.tools.file_names import match_workspace_files
 from phoenix.tools.filesystem import FilesystemTool, filesystem_tool_definitions
 from phoenix.tools.open_app import OpenAppTool, open_app_tool_definitions
 from phoenix.tools.open_link import OpenLinkTool, open_link_tool_definitions
@@ -834,7 +835,7 @@ async def open_services(
             provider_set.providers, table, capabilities, config.probe_timeout_seconds
         )
         # PHX-139 (ADR-261): the registrar loop and warm-up pick it up later.
-        launched = await autostart_ollama(
+        await autostart_ollama(
             provider_set.providers,
             config.ollama_base_url,
             config.probe_timeout_seconds,
@@ -999,6 +1000,13 @@ async def open_services(
             ),
             # PHX-140 (ADR-265): saved memories for DIRECT replies (P0, internal).
             recall=partial(recall_memories, knowledge),
+            # "projectnode.txt" -> project-notes.txt, in the active workspace only.
+            name_files=lambda text: match_workspace_files(
+                text,
+                workspace.state.root
+                if workspace.state.status == WorkspaceStatus.ACTIVE
+                else None,
+            ),
         )
         observer.bind_traces(missions.get_trace)
         settings_store = SettingsStore(session_factory)
@@ -1073,7 +1081,9 @@ async def open_services(
                             capabilities,
                             config.probe_timeout_seconds,
                         ),
-                        20 if launched else 1,  # PHX-139: about a minute
+                        # PHX-139: about a minute, also when the user started
+                        # Ollama and it is not answering yet; stops once warm.
+                        20,
                     )
                 )
             refresher = asyncio.create_task(

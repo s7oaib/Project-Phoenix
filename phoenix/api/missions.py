@@ -118,6 +118,7 @@ from phoenix.security.permissions import (
     UserDecision,
     UserPermissionDecision,
 )
+from phoenix.tools.file_names import NamedFiles
 from phoenix.tools.registry import ToolRegistry, ToolRiskLevel
 
 DEFAULT_RETENTION = timedelta(days=30)
@@ -191,6 +192,7 @@ class MissionService:
         events: EventSink | None = None,
         before_run: Callable[[], Awaitable[None]] | None = None,
         quick: QuickCommandRunner | None = None,
+        name_files: Callable[[str], NamedFiles] | None = None,
         recall: Callable[[str], Awaitable[tuple[str, ...]]] | None = None,
     ) -> None:
         if retention <= timedelta(0):
@@ -232,6 +234,7 @@ class MissionService:
         if quick is not None and type(quick) is not QuickCommandRunner:
             raise TypeError("Expected a QuickCommandRunner")
         self._quick = quick
+        self._name_files = name_files  # spoken file names -> real ones
         # PHX-140 (ADR-264, ADR-265, ADR-268): saved-memory recall for DIRECT
         # replies, and each conversation's last played video (memory only).
         self._recall = recall
@@ -452,6 +455,9 @@ class MissionService:
                 approval = self._approvals.pop(mission_id, None)
                 approvals = () if approval is None or not control else (approval,)
                 resumed = self._resumes.pop(mission_id, None)
+                named = NamedFiles(claimed.text)
+                if self._name_files is not None:
+                    named = await asyncio.to_thread(self._name_files, claimed.text)
                 if current.cancel is not None:
                     outcome = self._cancelled(current, None)
                 elif refused is not None:
@@ -469,6 +475,17 @@ class MissionService:
                     outcome = await self._run_quick(
                         mission_id, command, found.grants, conversation
                     )
+                elif named.question is not None:
+                    asked = QuickAnswerRecord(kind=QuickKind.WHICH_FILE)
+                    outcome = Settlement(
+                        status=MissionStatus.COMPLETED,
+                        trace=MissionTrace(
+                            prompt_set_version=PROMPT_SET_VERSION,
+                            path=None,
+                            quick_answers=(asked,),
+                        ).model_dump(mode="json"),
+                        answer_text=named.question,
+                    )
                 else:
                     # No await between this check and run() registering the
                     # mission, so a cancel either is seen here or reaches run().
@@ -476,7 +493,7 @@ class MissionService:
                     # one is reused with who decided it (client, or a re-run's
                     # original triage).
                     result = await current.runtime.run(
-                        PhoenixRequest(request_id=mission_id, text=claimed.text),
+                        PhoenixRequest(request_id=mission_id, text=named.text),
                         None
                         if claimed.path is None
                         else OrchestrationPath(claimed.path),
