@@ -83,6 +83,7 @@ from phoenix.models.provider import (
     ProviderHealthStatus,
 )
 from phoenix.persistence.database import create_engine_for_settings
+from phoenix.tools.browser_window import browser_window_tool_definitions
 from phoenix.tools.document_files import document_file_tool_definitions
 from phoenix.tools.filesystem import filesystem_tool_definitions
 from phoenix.tools.open_app import open_app_tool_definitions
@@ -285,6 +286,7 @@ def test_lifespan_builds_services_once_and_closes_them(settings: AppSettings) ->
             *youtube_tool_definitions(),
             *control_tool_definitions(),
             *open_link_tool_definitions(),  # PHX-130
+            *browser_window_tool_definitions(),
             *open_app_tool_definitions(),  # PHX-133
             *youtube_transcript_tool_definitions(),  # PHX-138
         )

@@ -88,7 +88,6 @@ from phoenix.agents.quick_commands import (
     QuickCommandRunner,
     ScreenDescriber,
     VideoSummarizer,
-    find_youtube_video,
 )
 from phoenix.agents.registry import AgentRegistry, build_default_agent_registry
 from phoenix.agents.runtime import ModelTierTable, PhoenixRuntime, default_tier_table
@@ -976,7 +975,7 @@ async def open_services(
                 VisionLoopService(vision),
                 lifecycle,
             )
-        browser_window = BrowserWindowTool(tools, find_youtube_video, policy)
+        browser_window = BrowserWindowTool(tools, policy)
         stack.callback(browser_window.close)
         missions = MissionService(
             runtime=runtime,

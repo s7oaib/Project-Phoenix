@@ -20,6 +20,8 @@ Playwright's sync API is bound to one thread, so all work runs on one worker.
 from __future__ import annotations
 
 import contextlib
+import random
+import re
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -54,6 +56,7 @@ _YOUTUBE_SEARCH = "https://www.youtube.com/results?search_query="
 _YOUTUBE_WATCH = _YOUTUBE_HOME + "watch?v="
 PAGE_TIMEOUT_MS = 20_000
 PLAY_WAIT_SECONDS = 12.0
+RESULTS_WAIT_SECONDS = 15.0
 # In a chain ("play music then stop the music") each result stays visible.
 PLAY_HOLD_SECONDS = 8.0
 STEP_HOLD_SECONDS = 2.0
@@ -64,6 +67,11 @@ _PAUSE = """() => { let n = 0;
   return n; }"""
 _RESUME = """() => { const v = document.querySelector('video');
   if (!v) return false; v.play().catch(() => {}); return true; }"""
+# The first videos of a YouTube results page (not its ads, Shorts or playlists).
+_RESULTS = """() => [...new Set([...document.querySelectorAll(
+    'ytd-video-renderer a#thumbnail, ytd-video-renderer a#video-title')]
+  .map(a => new URLSearchParams(a.search).get('v')).filter(Boolean))].slice(0, 5)"""
+_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _TIME = """() => { const v = document.querySelector('video');
   return v && !v.paused ? v.currentTime : -1; }"""
 
@@ -109,9 +117,6 @@ class BrowserWindowResult:
     attempted: bool
     reply: str | None = None
     video_url: str | None = None
-
-
-VideoFinder = Callable[[str, bool], str | None]
 
 
 def browser_window_tool_definitions() -> tuple[ToolDefinition, ...]:
@@ -171,14 +176,12 @@ class BrowserWindowTool:
     def __init__(
         self,
         registry: ToolRegistry,
-        find_video: VideoFinder,
         policy: PermissionPolicy | None = None,
         launcher: Callable[[], tuple[Any, Any]] = launch_edge,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         registry.require(BROWSER_WINDOW_TOOL_ID)
         self._engine = PermissionEngine(registry, policy)
-        self._find_video = find_video
         self._launch = launcher
         self._sleep = sleep
         self._worker = ThreadPoolExecutor(1, thread_name_prefix="phoenix-browser")
@@ -279,10 +282,11 @@ class BrowserWindowTool:
         if op == BrowserOp.SEARCH_YOUTUBE:
             self._go(results, youtube)
             return f"Opened YouTube search for {query}.", None
-        url = self._find_video(query, step.pick_random)
-        if url is None or not url.startswith(_YOUTUBE_WATCH):
-            self._go(results, youtube)
+        videos = self._results(self._go(results, youtube))
+        if not videos:
             return f"Opened YouTube search for {query}.", None
+        video = random.choice(videos) if step.pick_random else videos[0]
+        url = _YOUTUBE_WATCH + video
         page = self._go(url, youtube)
         self._media = page
         if self._wait_playing(page):
@@ -303,6 +307,18 @@ class BrowserWindowTool:
         page.bring_to_front()
         page.goto(url, wait_until="commit", timeout=PAGE_TIMEOUT_MS)
         return page
+
+    def _results(self, page: Any) -> list[str]:
+        """The video ids the results page shows, once it shows any."""
+        deadline = time.monotonic() + RESULTS_WAIT_SECONDS
+        while time.monotonic() < deadline:
+            with contextlib.suppress(Exception):  # the page is still loading
+                found = page.evaluate(_RESULTS)
+                videos = [v for v in found if _VIDEO_ID.fullmatch(str(v))]
+                if videos:
+                    return videos
+            self._sleep(0.2)
+        return []
 
     def _wait_playing(self, page: Any) -> bool:
         """True once the video's clock moves; starts it if the page did not."""

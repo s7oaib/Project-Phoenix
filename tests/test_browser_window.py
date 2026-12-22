@@ -4,7 +4,6 @@ No test starts a browser: a fake Playwright stands in for Edge.
 """
 
 import asyncio
-from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -111,6 +110,8 @@ class FakePage:
         self.url, self.playing = url, "watch?v=" in url
 
     def evaluate(self, script: str) -> Any:
+        if "ytd-video-renderer" in script:
+            return self.context.videos if "search_query=" in self.url else []
         if "pause()" in script:
             was, self.playing = self.playing, False
             return int(was)
@@ -139,6 +140,7 @@ class FakeContext:
     def __init__(self) -> None:
         self.pages: list[FakePage] = []
         self.fail = False
+        self.videos = [WATCH.removeprefix("https://www.youtube.com/watch?v=")]
 
     def set_default_timeout(self, _: int) -> None: ...
 
@@ -187,7 +189,7 @@ def grant() -> PermissionGrant:
 
 
 class Fixture:
-    def __init__(self, find: Callable[[str, bool], str | None] | None = None) -> None:
+    def __init__(self) -> None:
         self.edge = FakeEdge()
         tools = ToolRegistry(
             (
@@ -198,7 +200,6 @@ class Fixture:
         )
         self.tool = BrowserWindowTool(
             tools,
-            find or (lambda query, pick: WATCH),
             launcher=self.edge.launch,
             sleep=lambda _: None,
         )
@@ -283,8 +284,11 @@ def test_closing_the_last_tab_says_so() -> None:
     assert not fx.tool.window_open
 
 
-def test_no_video_found_opens_the_results() -> None:
-    fx = Fixture(find=lambda query, pick: None)
+def test_no_video_found_opens_the_results(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("phoenix.tools.browser_window.RESULTS_WAIT_SECONDS", 0.05)
+    fx = Fixture()
+    fx.say("open youtube")
+    fx.edge.context.videos = ["not a video id"]
     assert "search for believer" in fx.say("play believer on youtube").answer
 
 

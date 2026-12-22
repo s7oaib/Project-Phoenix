@@ -482,6 +482,14 @@ categories = ["unit", "integration", "secret_leakage"]
 # secret_leakage: test_rejected_or_malformed_policy_never_opens_session
 
 [[file]]
+path = "tests/test_browser_window.py"
+categories = ["unit"]
+
+[[file]]
+path = "tests/test_file_names.py"
+categories = ["unit"]
+
+[[file]]
 path = "tests/test_quick_commands.py"
 categories = ["unit"]
 # PHX-130; mapped as unit only until its other categories are evidenced per test.
