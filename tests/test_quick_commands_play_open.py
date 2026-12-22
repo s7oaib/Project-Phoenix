@@ -254,6 +254,27 @@ def test_find_video_failure_is_none(
     assert find_youtube_video("x", True) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "kind", "query"),
+    [
+        ("Open YouTube and play some music.", QuickKind.PLAY_MUSIC, None),
+        ("Phoenix, open youtube, then play music", QuickKind.PLAY_MUSIC, None),
+        ("open youtube and play believer", QuickKind.PLAY_YOUTUBE, "believer"),
+        ("open youtube play lofi on youtube", QuickKind.PLAY_YOUTUBE, "lofi"),
+    ],
+)
+def test_open_youtube_and_play_is_one_command(
+    text: str, kind: QuickKind, query: str | None
+) -> None:
+    command = match_quick_command(text)
+    assert command is not None and command.kind == kind
+    assert query is None or command.query == query
+
+
+def test_open_youtube_and_play_keeps_the_query_checks() -> None:
+    assert match_quick_command("open youtube and play https://evil.example") is None
+
+
 def test_play_music_picks_among_the_top_five(monkeypatch: pytest.MonkeyPatch) -> None:
     page = "".join(f'"videoId":"{c * 11}"' for c in "abcdefg")
     monkeypatch.setattr(

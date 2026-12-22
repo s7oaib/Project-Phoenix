@@ -25,6 +25,7 @@
   transition: left .7s cubic-bezier(.65, 0, .2, 1), top .7s cubic-bezier(.65, 0, .2, 1), transform .7s cubic-bezier(.65, 0, .2, 1); pointer-events: none; }
 .orb[data-docked="true"] { left: 18px; top: 8px; transform: translate(0, 0) scale(.26); transform-origin: top left; }
 .orb svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+.orb circle { transform-box: fill-box; }
 .orb-halo { position: absolute; inset: -30%; border-radius: 50%; background: radial-gradient(circle, #ff6a2b55 0%, transparent 62%); animation: breathe 4s ease-in-out infinite; }
 .orb-ring { fill: none; stroke: var(--ember); stroke-width: 1.2; transform-origin: center; }
 .orb-ring.r1 { stroke-dasharray: 18 9; animation: spin 24s linear infinite; }
@@ -74,7 +75,8 @@
 .hint { align-self: end; justify-self: center; text-align: center; margin: 0 0 60px; color: var(--dim); font-size: 15px; }
 .hud[data-content="false"] .hint { position: fixed; left: 50%; top: calc(44% + 170px); transform: translateX(-50%); }
 .hint small { font: 12px var(--mono); color: var(--ember); }
-.preview-frame { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 420px; max-height: calc(100dvh - 190px); }
+.preview-frame { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 420px; max-height: calc(100dvh - 190px); }
+.preview-actions { justify-self: end; margin-bottom: 10px; }
 .preview { width: 100%; height: 100%; border: 0; background: #fff; min-height: 360px; }
 .scrim { position: absolute; inset: 40px 14px 12px; display: grid; place-items: center; background: #07080acc; }
 .progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-self: center; width: 100%; max-width: 760px; margin: auto; }
@@ -104,6 +106,17 @@
 .hud-system { overflow: auto; min-height: 0; max-height: calc(100dvh - 130px); --background: #07080a; --sidebar: #0b0e11; --surface: #0f1318; --surface-hover: #172028; --border: #1f6f7c; --accent: #ff6a2b; --accent-surface: #2a1308; --radius: 0; }
 .hud-system .app-shell { min-height: 0; }
 .hud-system .sidebar { height: auto; position: static; }
+
+/* The connection bar's routine details show on the SYSTEM tab only; the HUD fills the rest of the window.
+   Warnings (KAIDO, CPU-only, backend not ready, undisplayable requests) stay visible on every tab. */
+#root:has(> .hud) { display: flex; flex-direction: column; height: 100dvh; }
+#root > .hud { flex: 1 1 auto; min-height: 0; }
+#root:has(> .hud) > .connection-bar { --surface: #0c0f13; --surface-hover: #172028; --background: #07080a; --border: #1f6f7c; --accent: #ff6a2b; flex: none; }
+#root:has(> .hud):not(:has(.hud-system)) > .connection-bar { padding: 0; border: 0; }
+#root:has(> .hud):not(:has(.hud-system)) > .connection-bar > :is(.connection-ready, .connection-row) { display: none; }
+#root > .hud > .hud-system { max-height: none; }
+.hud[data-content="true"] .stage { padding: 0; }
+.hud[data-content="true"] .hud-body { overflow: auto; }
 
 @media (max-width: 860px) {
   .hud-body { grid-template-columns: 1fr; }

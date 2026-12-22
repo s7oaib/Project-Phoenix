@@ -455,6 +455,11 @@ _PLAY_MUSIC = re.compile(
 )
 _PLAY_ON_YOUTUBE = re.compile(rf"play\s+{_Q}\s+on\s+youtube", re.IGNORECASE)
 _PLAY = re.compile(rf"play\s+{_Q}", re.IGNORECASE)
+# "open youtube and play X" is one play command, not a planned mission.
+_OPEN_AND_PLAY = re.compile(
+    rf"{_OPEN}\s+youtube(?:\s*,\s*|\s+)(?:and\s+)?(?:then\s+)?(?P<p>play\s+.+)",
+    re.IGNORECASE,
+)
 _MEDIA_WORD = re.compile(r"\b(?:songs?|music|videos?|youtube)\b", re.IGNORECASE)
 # PHX-138 (ADR-258): summarise a video by URL, or the first search result.
 _SUMMARIZE = r"summari[sz]e"
@@ -670,6 +675,11 @@ def match_quick_command(
             return QuickCommand(QuickKind.SUMMARIZE_YOUTUBE, None, NO_CAPTIONS)
     if _NEXT_SONG.fullmatch(body):  # PHX-140 (ADR-268)
         return _play("play music")
+    both = _OPEN_AND_PLAY.fullmatch(body)
+    if both is not None:
+        body = both.group("p")
+        if not re.search(r"\son\s+youtube$", body, re.IGNORECASE):
+            body += " on youtube"
     if body.lower().startswith("play "):  # PHX-136
         return _play(body)
     for pattern, kind in _SEARCHES:
