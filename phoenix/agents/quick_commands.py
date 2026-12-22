@@ -103,6 +103,14 @@ from phoenix.security.prompt_injection import (
     PromptInjectionGuard,
     UntrustedContentOrigin,
 )
+from phoenix.tools.browser_window import (
+    BROWSER_WINDOW_ACTION,
+    BROWSER_WINDOW_RESOURCE,
+    BROWSER_WINDOW_TOOL_ID,
+    BrowserOp,
+    BrowserStep,
+    BrowserWindowTool,
+)
 from phoenix.tools.foreground_window import foreground_call
 from phoenix.tools.open_app import (
     OPEN_APP_TOOL_ID,
@@ -152,6 +160,12 @@ QUICK_SCOPES: dict[str, tuple[str, str, str]] = {
         TRANSCRIPT_ACTION,
         TRANSCRIPT_RESOURCE,
         "PHOENIX quick command: read a YouTube video's captions to summarise it",
+    ),
+    # One scope for the closed action set in PHOENIX's own browser window.
+    BROWSER_WINDOW_TOOL_ID: (
+        BROWSER_WINDOW_ACTION,
+        BROWSER_WINDOW_RESOURCE,
+        "PHOENIX quick command: control PHOENIX's own browser window",
     ),
 }
 # PHX-135 (ADR-247): the screen scope. The resource names one exact window
@@ -307,6 +321,8 @@ class QuickKind(StrEnum):
     OPEN_SHORTCUT = "open_shortcut"
     # PHX-138
     SUMMARIZE_YOUTUBE = "summarize_youtube"
+    # One or more steps in PHOENIX's own browser window.
+    BROWSER_WINDOW = "browser_window"
 
 
 # PHX-133: local answers (no tool) and app launches (desktop.open_app).
@@ -326,6 +342,7 @@ class QuickCommand:
     answer: str
     query: str | None = None
     shortcut: str | None = None  # PHX-136: an indexed Start-menu shortcut key
+    steps: tuple[BrowserStep, ...] = ()  # BROWSER_WINDOW only
 
     @property
     def app(self) -> AppName | None:
@@ -700,8 +717,121 @@ def match_quick_command(
     return None if opened is None else _open_target(opened.group("t"), shortcuts)
 
 
+# PHOENIX's own browser window: a chain is split only before a command word, so
+# "search rock and roll" stays one search.
+_VERB = (
+    r"(?:please\s+)?(?:open|launch|start|go\s+to|play|stop|pause|resume|continue"
+    r"|search|close|quit|exit)\b"
+)
+_CHAIN = re.compile(
+    rf"\s*[,;.]?\s+(?:(?:and\s+)?(?:then|after\s+that)[,\s]+|and\s+)(?={_VERB})"
+    rf"|\s*[,;.]\s+(?={_VERB})"
+    r"|\s+(?=(?:open|close)\s+(?:(?:a|the|that|this|another)\s+)?(?:new\s+)?"
+    r"(?:tab|browser)\b)"
+    r"|(?<=youtube)\s+(?=play\b)",
+    re.IGNORECASE,
+)
+MAX_BROWSER_STEPS = 10
+_MEDIA = r"(?:music|songs?|videos?|youtube)"
+_BROWSER = r"(?:(?:the|my|this|that|phoenix)\s+)*(?:web\s+)?browser(?:\s+window)?"
+_BROWSER_STEPS: tuple[tuple[re.Pattern[str], BrowserOp], ...] = tuple(
+    (re.compile(pattern, re.IGNORECASE), op)
+    for pattern, op in (
+        (
+            rf"(?:stop|pause)\s+(?:playing\s+)?(?:(?:the|this|that)\s+)?{_MEDIA}"
+            r"|stop\s+playing|pause(?:\s+it)?",
+            BrowserOp.PAUSE,
+        ),
+        (
+            rf"(?:resume|continue|unpause)(?:\s+playing)?(?:\s+(?:the\s+)?{_MEDIA}"
+            r"|\s+it)?|play(?:\s+(?:it|the\s+(?:music|song|video)))?(?:\s+again)?",
+            BrowserOp.RESUME,
+        ),
+        (
+            r"(?:open|start)\s+(?:up\s+)?(?:(?:a|the|another)\s+)?(?:new\s+)?tab"
+            r"|new\s+tab",
+            BrowserOp.NEW_TAB,
+        ),
+        (
+            r"close\s+(?:(?:the|this|that|my|current|last|new)\s+)*tab",
+            BrowserOp.CLOSE_TAB,
+        ),
+        (rf"(?:close|quit|exit)\s+{_BROWSER}", BrowserOp.CLOSE_BROWSER),
+    )
+)
+_TAB_SEARCH = re.compile(
+    rf"search\s+(?:for\s+)?{_Q}\s+(?:in|on)\s+(?:a\s+)?(?:new\s+tab|bing)"
+    rf"|search\s+bing\s+for\s+(?P<b>.+)",
+    re.IGNORECASE,
+)
+# A bare "search X" belongs to the window only when it is open or in a chain;
+# the web, files and memory keep their own agents.
+_BARE_SEARCH = re.compile(
+    r"search\s+(?:for\s+)?(?!(?:the\s+)?(?:web|internet|online)\b)(?P<q>.+)",
+    re.IGNORECASE,
+)
+_NOT_BROWSER = re.compile(
+    r"\b(?:my|documents?|files?|folders?|notes?|workspace|memory|memories|sources?"
+    r"|cite|citations?)\b",
+    re.IGNORECASE,
+)
+_WINDOW_KINDS: dict[QuickKind, BrowserOp] = {
+    QuickKind.OPEN_BROWSER: BrowserOp.OPEN_BROWSER,
+    QuickKind.OPEN_YOUTUBE: BrowserOp.OPEN_YOUTUBE,
+    QuickKind.SEARCH_YOUTUBE: BrowserOp.SEARCH_YOUTUBE,
+    QuickKind.PLAY_YOUTUBE: BrowserOp.PLAY,
+    QuickKind.PLAY_MUSIC: BrowserOp.PLAY,
+}
+
+
+def _browser_step(body: str, bare_search: bool) -> BrowserStep | None:
+    for pattern, op in _BROWSER_STEPS:
+        if pattern.fullmatch(body):
+            return BrowserStep(op)
+    command = match_quick_command(body)
+    if command is not None and command.kind in _WINDOW_KINDS:
+        return BrowserStep(
+            _WINDOW_KINDS[command.kind],
+            command.query,
+            command.kind == QuickKind.PLAY_MUSIC,
+        )
+    found = _TAB_SEARCH.fullmatch(body)
+    query = None if found is None else found.group("q") or found.group("b")
+    if query is None and bare_search and command is None:
+        found = _BARE_SEARCH.fullmatch(body)
+        if found is not None and not _NOT_BROWSER.search(body):
+            query = found.group("q")
+    query = "" if query is None else query.strip(" \"'")
+    if not query or len(query) > MAX_QUERY_CHARS or _UNSAFE_QUERY.search(query):
+        return None
+    return BrowserStep(BrowserOp.SEARCH, query)
+
+
+def match_browser_steps(text: str, window_open: bool) -> tuple[BrowserStep, ...]:
+    """The browser-window steps text asks for, all of them or none."""
+    if type(text) is not str or len(text) > MAX_TEXT_CHARS:
+        return ()
+    body = " ".join(text.replace("’", "'").split())
+    body = _SUFFIX.sub("", _PREFIX.sub("", body, count=1), count=1).strip()
+    parts = [_SUFFIX.sub("", part, count=1).strip() for part in _CHAIN.split(body)]
+    if not body or len(parts) > MAX_BROWSER_STEPS:
+        return ()
+    # "open youtube and play X" is one page load, and X need not say "song".
+    for index in range(len(parts) - 1, 0, -1):
+        both = f"{parts[index - 1]} {parts[index]}"
+        if _OPEN_AND_PLAY.fullmatch(both) and " play " not in parts[index - 1]:
+            parts[index - 1 : index + 1] = [both]
+    steps = [_browser_step(part, window_open or len(parts) > 1) for part in parts]
+    # "search a and play b" with no other browser step is not a window command.
+    if None in steps:
+        return ()
+    return tuple(cast(list[BrowserStep], steps))
+
+
 def _scope(command: QuickCommand) -> tuple[str, tuple[str, str, str]]:
     """The tool and its one scope for a quick command (PHX-136: wide scopes)."""
+    if command.kind == QuickKind.BROWSER_WINDOW:
+        return BROWSER_WINDOW_TOOL_ID, QUICK_SCOPES[BROWSER_WINDOW_TOOL_ID]
     if command.shortcut is not None:
         return OPEN_APP_TOOL_ID, QUICK_WIDE_SCOPES[OPEN_APP_TOOL_ID]
     if command.app is not None:
@@ -933,6 +1063,7 @@ class QuickCommandRunner:
         find_video: VideoFinder = find_youtube_video,
         screen: ScreenDescriber | None = None,
         summarizer: VideoSummarizer | None = None,
+        browser: BrowserWindowTool | None = None,
     ):
         if type(tool) is not OpenLinkTool:
             raise TypeError("Expected an OpenLinkTool")
@@ -942,6 +1073,9 @@ class QuickCommandRunner:
             raise TypeError("Expected a ScreenDescriber")
         if summarizer is not None and type(summarizer) is not VideoSummarizer:
             raise TypeError("Expected a VideoSummarizer")
+        if browser is not None and type(browser) is not BrowserWindowTool:
+            raise TypeError("Expected a BrowserWindowTool")
+        self._browser = browser  # None: links open in the default browser
         self._tool = tool
         self._apps = apps
         self._events = events if events is not None else EventPublisher(None)
@@ -950,7 +1084,15 @@ class QuickCommandRunner:
         self._find_video = find_video
 
     def match(self, text: str) -> QuickCommand | None:
-        """PHX-136: match_quick_command with this runner's shortcut index."""
+        """PHX-136: match_quick_command with this runner's shortcut index; first,
+        PHOENIX's own browser window when it is wired."""
+        if self._browser is not None:
+            steps = match_browser_steps(text, self._browser.window_open)
+            if steps:
+                query = next((step.query for step in steps if step.query), None)
+                return QuickCommand(
+                    QuickKind.BROWSER_WINDOW, None, "", query, steps=steps
+                )
         return match_quick_command(text, shortcuts=self._apps.shortcut_names)
 
     async def run(
@@ -968,6 +1110,8 @@ class QuickCommandRunner:
             return await self._run_screen(mission_id, command, grants, session_id)
         if command.kind == QuickKind.SUMMARIZE_YOUTUBE:
             return await self._run_summary(mission_id, command, grants, session_id)
+        if command.kind == QuickKind.BROWSER_WINDOW:
+            return await self._run_browser(mission_id, command, grants, session_id)
         started = time.monotonic()
         events = MissionEvents(self._events, mission_id)
         call_id = str(uuid4())
@@ -1036,6 +1180,68 @@ class QuickCommandRunner:
         if verified and command.kind in PLAY_KINDS and opened is not None:
             # PHX-140 (ADR-268): remembered for "summarise that video".
             outcome = replace(outcome, video_id=youtube_video_id(opened))
+        return outcome
+
+    async def _run_browser(
+        self,
+        mission_id: str,
+        command: QuickCommand,
+        grants: Sequence[PermissionGrant],
+        session_id: str | None,
+    ) -> QuickOutcome:
+        """The steps in PHOENIX's own window: one permission, one tool call."""
+        browser = self._browser
+        if browser is None:
+            raise RuntimeError("No browser window tool is wired")
+        started = time.monotonic()
+        events = MissionEvents(self._events, mission_id)
+        call_id = str(uuid4())
+        tool_id, (action, resource, reason) = _scope(command)
+        request = PermissionRequest(
+            request_id=str(uuid4()),
+            actor_id=QUICK_ACTOR_ID,
+            tool_id=tool_id,
+            action=action,
+            resource=resource,
+            reason=reason,
+            requested_at=datetime.now(UTC),
+            task_id=mission_id,
+            session_id=session_id,
+        )
+        await events.emit(
+            EventType.TOOL_REQUESTED,
+            step_id=QUICK_STEP_ID,
+            tool_id=tool_id,
+            call_id=call_id,
+            operation=action,
+        )
+        result = await asyncio.to_thread(
+            browser.run, command.steps, request, usable_quick_grants(grants)
+        )
+        decision = result.decision.status
+        verified = (
+            decision == PermissionStatus.ALLOWED
+            and result.attempted
+            and result.status == ToolResultStatus.SUCCESS
+        )
+        record = QuickCallRecord(
+            call_id=call_id,
+            request_id=request.request_id,
+            tool_id=tool_id,
+            kind=command.kind,
+            decision_status=decision,
+            matched_grant_id=result.decision.matched_grant_id,
+            tool_status=result.status,
+            attempted=result.attempted,
+            verified=verified,
+            query_sha256=None
+            if command.query is None
+            else sha256(command.query.encode("utf-8")).hexdigest(),
+            duration_ms=elapsed_ms(started),
+        )
+        outcome = await _settle(events, record, request, result.reply)
+        if verified and result.video_url is not None:
+            outcome = replace(outcome, video_id=youtube_video_id(result.video_url))
         return outcome
 
     async def _run_screen(

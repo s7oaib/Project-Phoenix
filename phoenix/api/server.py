@@ -88,6 +88,7 @@ from phoenix.agents.quick_commands import (
     QuickCommandRunner,
     ScreenDescriber,
     VideoSummarizer,
+    find_youtube_video,
 )
 from phoenix.agents.registry import AgentRegistry, build_default_agent_registry
 from phoenix.agents.runtime import ModelTierTable, PhoenixRuntime, default_tier_table
@@ -153,6 +154,10 @@ from phoenix.tools.browser_setup import (
     PLAYWRIGHT_ENV,
     browsers_path,
     use_phoenix_browsers,
+)
+from phoenix.tools.browser_window import (
+    BrowserWindowTool,
+    browser_window_tool_definitions,
 )
 from phoenix.tools.document_files import (
     DocumentFileTool,
@@ -855,6 +860,7 @@ async def open_services(
                 *control_tool_definitions(),
                 # PHX-130 (ADR-220): quick commands' allowlisted link opening.
                 *open_link_tool_definitions(),
+                *browser_window_tool_definitions(),
                 *open_app_tool_definitions(),  # PHX-133 (ADR-236)
                 *youtube_transcript_tool_definitions(),  # PHX-138 (ADR-258)
             )
@@ -969,6 +975,8 @@ async def open_services(
                 VisionLoopService(vision),
                 lifecycle,
             )
+        browser_window = BrowserWindowTool(tools, find_youtube_video, policy)
+        stack.callback(browser_window.close)
         missions = MissionService(
             runtime=runtime,
             store=MissionStore(session_factory),
@@ -980,6 +988,7 @@ async def open_services(
                 OpenAppTool(tools, policy),  # PHX-133: paths resolved here
                 EventPublisher(observer),
                 screen=screen,
+                browser=browser_window,
                 # PHX-138 (ADR-259): captions, then the DIRECT model, think off.
                 summarizer=VideoSummarizer(
                     YouTubeTranscriptTool(tools, policy),

@@ -263,12 +263,14 @@ def test_event_vocabulary_mirrors_the_tool() -> None:
     assert mission_events.QUICK_TOOL_IDS == {
         OPEN_LINK_TOOL_ID,
         "desktop.open_app",
+        "desktop.browser_window",
         "screen.capture_window",
         "web.youtube_transcript",
     }
     assert mission_events.QUICK_OPERATIONS == {
         QUICK_ACTION,
         "open_app",
+        "control_window",
         "capture_window",
         "read_transcript",
     }

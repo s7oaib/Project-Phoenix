@@ -140,6 +140,7 @@ DENY_REPLIES: Final = frozenset({"denied", "deny", "no"})
 _ACTION_SUMMARIES: Final = {
     "desktop.open_link": "open a link in your browser",
     "desktop.open_app": "open an app",
+    "desktop.browser_window": "control my own browser window",
     "screen.capture_window": "look at the window on your screen",
     "web.research": "search the web",
     "document.read": "read a document in your workspace",

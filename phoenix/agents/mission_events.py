@@ -161,12 +161,13 @@ QUICK_TOOL_IDS: Final = frozenset(
     {
         "desktop.open_link",
         "desktop.open_app",
+        "desktop.browser_window",  # PHOENIX's own Edge window
         "screen.capture_window",
         "web.youtube_transcript",
     }
 )
 QUICK_OPERATIONS: Final = frozenset(
-    {"open_link", "open_app", "capture_window", "read_transcript"}
+    {"open_link", "open_app", "control_window", "capture_window", "read_transcript"}
 )
 AGENT_IDS: Final = frozenset(
     agent.internal_id for agent in build_default_agent_registry().agents
