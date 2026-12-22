@@ -252,6 +252,27 @@ TITLES = {
     "pricing": "Pricing",
     "contact": "Contact",
 }
+# The three looks: (font, primary, bg, text). The font carries the design (render.CSS).
+STYLES = {
+    "elegant": ("serif", "#d2a968", "#15110d", "#f5ecdd"),
+    "bold": ("display", "#ff4b2b", "#0b0b0b", "#ffffff"),
+    "modern": ("sans", "#7c83ff", "#090c18", "#eef1ff"),
+}
+_STYLE_WORDS = {
+    "elegant": "elegant|classy|luxury|luxurious|graceful",
+    "bold": "bold|bolder|loud|striking|powerful",
+    "modern": "modern|minimal|sleek|futuristic|clean",
+}
+
+
+def style_named(text: str) -> str | None:
+    """The look a text names ("make it bold"), or None."""
+    for style, words in _STYLE_WORDS.items():
+        if re.search(rf"\b(?:{words})\b", text, re.I):
+            return style
+    return None
+
+
 DARK = ("#0b0b0f", "#f4f4f5")
 LIGHT = ("#fafaf9", "#18181b")
 
@@ -314,6 +335,17 @@ def rule_edit(
         return [
             {"op": "set_text", "section_id": sec["id"], "field": field, "value": m["v"]}
         ]
+
+    m = re.fullmatch(
+        r"(?:please )?(?:make|turn|set|change|switch|use)\s+"
+        r"(?:(?:it|this|the (?:site|page|theme|website|design|style|look))\s*)?"
+        r"(?:to |look |more |much |an? |very )*(?P<w>[a-z]+)(?: (?:style|look|design|theme))?",
+        low,
+    )
+    style = style_named(m["w"]) if m else None
+    if style is not None:
+        values = zip(("font", "primary", "bg", "text"), STYLES[style], strict=True)
+        return [{"op": "set_theme", "key": k, "value": v} for k, v in values]
 
     if re.search(r"\bfont\b", low):
         for word in re.findall(r"[a-z-]+", low):

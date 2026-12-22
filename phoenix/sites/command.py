@@ -41,7 +41,7 @@ EDIT_REF = re.compile(
 NEW = re.compile(r"\b(?:a|an|new|another)\b", re.I)
 # A bare edit verb is not enough ("make a coffee"): it must also name the site or a look.
 EDIT_OBJ = re.compile(
-    rf"\b(?:it|site|page|website|dark|light|serif|sans|mono|display|{'|'.join(COLORS)})\b",
+    rf"\b(?:it|site|page|website|dark|light|serif|sans|mono|display|style|look|elegant|bold|modern|{'|'.join(COLORS)})\b",
     re.I,
 )
 
