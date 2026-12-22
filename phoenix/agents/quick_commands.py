@@ -772,6 +772,11 @@ _BARE_SEARCH = re.compile(
     r"search\s+(?:for\s+)?(?!(?:the\s+)?(?:web|internet|online)\b)(?P<q>.+)",
     re.IGNORECASE,
 )
+# So do "play X", "stop it" and "close YouTube".
+_BARE_PLAY = re.compile(r"play\s+(?:me\s+)?(?P<q>.+)", re.IGNORECASE)
+_NOT_MUSIC = re.compile(r"\b(?:games?|chess|quiz|role|with\s+me)\b", re.IGNORECASE)
+_BARE_STOP = re.compile(r"stop\s+(?:it|that|this)", re.IGNORECASE)
+_BARE_CLOSE = re.compile(r"close\s+(?:the\s+)?youtube(?:\s+tab)?", re.IGNORECASE)
 _NOT_BROWSER = re.compile(
     r"\b(?:my|documents?|files?|folders?|notes?|workspace|memory|memories|sources?"
     r"|cite|citations?)\b",
@@ -786,7 +791,7 @@ _WINDOW_KINDS: dict[QuickKind, BrowserOp] = {
 }
 
 
-def _browser_step(body: str, bare_search: bool) -> BrowserStep | None:
+def _browser_step(body: str, bare: bool) -> BrowserStep | None:
     for pattern, op in _BROWSER_STEPS:
         if pattern.fullmatch(body):
             return BrowserStep(op)
@@ -797,16 +802,22 @@ def _browser_step(body: str, bare_search: bool) -> BrowserStep | None:
             command.query,
             command.kind == QuickKind.PLAY_MUSIC,
         )
+    op = BrowserOp.SEARCH
+    if bare and _BARE_STOP.fullmatch(body):
+        return BrowserStep(BrowserOp.PAUSE)
+    if bare and _BARE_CLOSE.fullmatch(body):
+        return BrowserStep(BrowserOp.CLOSE_TAB)
     found = _TAB_SEARCH.fullmatch(body)
     query = None if found is None else found.group("q") or found.group("b")
-    if query is None and bare_search and command is None:
-        found = _BARE_SEARCH.fullmatch(body)
-        if found is not None and not _NOT_BROWSER.search(body):
+    if query is None and bare and command is None and not _NOT_BROWSER.search(body):
+        if (found := _BARE_SEARCH.fullmatch(body)) is not None:
             query = found.group("q")
+        elif (found := _BARE_PLAY.fullmatch(body)) and not _NOT_MUSIC.search(body):
+            op, query = BrowserOp.PLAY, found.group("q")
     query = "" if query is None else query.strip(" \"'")
     if not query or len(query) > MAX_QUERY_CHARS or _UNSAFE_QUERY.search(query):
         return None
-    return BrowserStep(BrowserOp.SEARCH, query)
+    return BrowserStep(op, query)
 
 
 def match_browser_steps(text: str, window_open: bool) -> tuple[BrowserStep, ...]:

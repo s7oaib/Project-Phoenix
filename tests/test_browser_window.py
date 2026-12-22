@@ -99,6 +99,19 @@ def test_bare_search_needs_the_window_or_a_chain() -> None:
     assert ops("search python language", window_open=True) == [O.SEARCH]
 
 
+def test_short_commands_need_the_window() -> None:
+    for text, op in (
+        ("play believer", O.PLAY),
+        ("play me some arijit singh", O.PLAY),
+        ("stop it", O.PAUSE),
+        ("close youtube", O.CLOSE_TAB),
+    ):
+        assert ops(text) == [], text
+        assert ops(text, window_open=True) == [op], text
+    for text in ("play chess with me", "play my notes", "play a game"):
+        assert ops(text, window_open=True) == [], text
+
+
 class FakePage:
     def __init__(self, context: "FakeContext") -> None:
         self.context, self.url, self.closed = context, "about:blank", False
