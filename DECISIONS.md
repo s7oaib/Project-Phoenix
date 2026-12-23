@@ -8280,3 +8280,20 @@ and checks are unchanged.
 
 Limits: one retry only; the retry guesses a selector from the page the model has
 not yet seen. The main phoenix-prompts set is unchanged.
+
+## ADR-336 — Site looks: elegant, bold and modern, with CSS motion
+
+Status: Accepted (owner, 2026-12-23)
+Date: 2026-12-23
+Ticket: PHX-157
+
+Context: every generated site used one plain look, and the desktop preview and
+the exported page had separate styles that drifted apart.
+
+Decision: three looks (serif, display and sans themes) with CSS-only motion. The
+look comes from the request's own words, else from the topic. "Make it bold",
+"elegant" or "modern" switches look by rule, without a model call. The export
+(`sites/render.py`) and the preview (`siteCss.ts`) hold the same stylesheet and
+a test keeps them equal. Reduced-motion settings are honoured.
+
+Limits: no scripts and no web fonts. Reviews and prices on a page are model text.

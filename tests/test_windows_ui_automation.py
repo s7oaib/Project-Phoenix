@@ -1579,6 +1579,8 @@ def test_source_architecture_and_immutability() -> None:
         ":(exclude)apps/desktop/src/App.tsx",
         ":(exclude)apps/desktop/src/Hud.tsx",
         ":(exclude)apps/desktop/src/adapters/sites.ts",
+        # PHX-157 (ADR-336) adds the preview copy of the site stylesheet.
+        ":(exclude)apps/desktop/src/adapters/siteCss.ts",
         ":(exclude)apps/desktop/src/hud",
         ":(exclude)phoenix/agents/capability_steps.py",
         ":(exclude)phoenix/agents/control_steps.py",

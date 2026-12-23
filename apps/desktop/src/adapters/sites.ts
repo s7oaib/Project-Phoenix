@@ -4,6 +4,7 @@
 
 import { createTauriTransport, nativeShellAvailable } from './tauri';
 import type { Transport } from './core';
+import { SITE_CSS } from './siteCss';
 
 export type SiteKind = 'landing' | 'portfolio' | 'business';
 export type SectionKind = 'hero' | 'features' | 'gallery' | 'testimonials' | 'pricing' | 'contact' | 'footer';
@@ -34,31 +35,79 @@ export interface SitesApi {
 
 // ---- rendering (client side: the srcdoc inherits the shell CSP, so style lives in a CSSOM sheet) ----
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-const FONTS = { serif: 'Georgia, "Times New Roman", serif', sans: '"Segoe UI", system-ui, sans-serif', mono: 'Consolas, "Courier New", monospace', display: 'Impact, "Arial Narrow", sans-serif' };
+const FONTS = {
+  serif: "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif",
+  sans: "'Inter','Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,sans-serif",
+  mono: "ui-monospace,'Cascadia Code',Consolas,'SF Mono',Menlo,monospace",
+  display: "'Segoe UI Variable Display','Avenir Next','Trebuchet MS',system-ui,sans-serif",
+};
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const hex = (value: string, fallback: string) => (HEX.test(value) ? value : fallback);
+const CTA = { landing: 'Get started', portfolio: 'See the work', business: 'Contact us' };
+const NAV: Record<string, string> = { features: 'Features', gallery: 'Gallery', testimonials: 'Reviews', pricing: 'Pricing', contact: 'Contact' };
+const luminance = (color: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(color.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
 
+/** The same page as phoenix/sites/render.py. No inline style: the shell CSP blocks it in the preview. */
 export function renderSite(spec: SiteSpec): { css: string; body: string } {
   const { primary, bg, text, font } = spec.theme;
-  const css = `*{box-sizing:border-box}body{margin:0;background:${hex(bg, '#111111')};color:${hex(text, '#f4f4f4')};font-family:${FONTS[font] ?? FONTS.sans};line-height:1.55}
-section{padding:72px 8vw;cursor:pointer;position:relative;outline:2px solid transparent;outline-offset:-6px}
-section:hover{outline-color:${hex(primary, '#ff6a2b')}66}section.phx-selected{outline:3px solid ${hex(primary, '#ff6a2b')}}
-h1,h2{margin:0 0 16px;line-height:1.05}h1{font-size:clamp(36px,6vw,72px)}h2{font-size:clamp(26px,3.4vw,42px)}p{margin:0 0 12px;max-width:62ch;opacity:.86}
-.hero{min-height:56vh;display:flex;flex-direction:column;justify-content:center}.hero.b{align-items:center;text-align:center}.hero.c{background:${hex(primary, '#ff6a2b')};color:#0a0a0a}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin-top:24px}.grid>div{padding:20px;background:${hex(primary, '#ff6a2b')}1f;border-left:4px solid ${hex(primary, '#ff6a2b')}}
-.grid h3{margin:0 0 6px}.b .grid{grid-template-columns:1fr}.c .grid>div{border:0;border-top:4px solid ${hex(primary, '#ff6a2b')}}
-.img{aspect-ratio:16/9;background:${hex(primary, '#ff6a2b')}33;display:grid;place-items:center;font-size:12px;margin-top:16px}
-a.btn,.btn{display:inline-block;margin-top:12px;padding:12px 22px;background:${hex(primary, '#ff6a2b')};color:#0a0a0a;font-weight:700;text-decoration:none}
-footer{padding:36px 8vw;opacity:.7;cursor:pointer;font-size:14px}footer.phx-selected{outline:3px solid ${hex(primary, '#ff6a2b')}}`;
-  const body = spec.sections.map((s) => {
-    const items = (s.items ?? []).map((i) => `<div><h3>${esc(i.title)}</h3><p>${esc(i.body)}</p></div>`).join('');
-    const img = s.image ? `<div class="img">${esc(s.image)}</div>` : '';
-    if (s.kind === 'footer') return `<footer data-section-id="${esc(s.id)}">${esc(s.title)} ${esc(s.body)}</footer>`;
-    const head = s.kind === 'hero' ? `<h1>${esc(s.title)}</h1>` : `<h2>${esc(s.title)}</h2>`;
-    const cta = s.kind === 'hero' || s.kind === 'contact' ? '<span class="btn">Get in touch</span>' : '';
-    return `<section class="${s.kind} ${s.layout}" data-section-id="${esc(s.id)}">${head}<p>${esc(s.body)}</p>${items ? `<div class="grid">${items}</div>` : ''}${img}${cta}</section>`;
+  const p = hex(primary, '#ff6a2b');
+  const css = `:root{--p:${p};--bg:${hex(bg, '#111111')};--tx:${hex(text, '#f4f4f4')};--onp:${luminance(p) < 0.4 ? '#ffffff' : '#111111'};--p2:oklch(from var(--p) l c calc(h - 45));--font:${FONTS[font] ?? FONTS.sans};--mut:color-mix(in srgb,var(--tx) 64%,var(--bg));--line:color-mix(in srgb,var(--tx) 13%,var(--bg));--surf:color-mix(in srgb,var(--tx) 5%,var(--bg))}${SITE_CSS}
+[data-section-id]{cursor:pointer}[data-section-id]:hover{outline:1px dashed #22d3ee88;outline-offset:-2px}.phx-selected{outline:2px solid #22d3ee!important;outline-offset:-2px}`;
+  type Item = { title: string; body: string };
+  const card = (i: Item, cls = 'card') => `<div class="${cls}"><h3>${esc(i.title)}</h3><p>${esc(i.body)}</p></div>`;
+  const quote = (i: Item, cls: string) => `<blockquote class="${cls}"><p>${esc(i.body)}</p><cite>${esc(i.title)}</cite></blockquote>`;
+  const middle = spec.sections.slice(1, -1);
+  const inner = (s: Section): string => {
+    const items = s.items ?? [], b = s.layout === 'b', c = s.layout === 'c';
+    const lead = s.body ? `<p class="lead">${esc(s.body)}</p>` : '';
+    const head = `<h2>${esc(s.title)}</h2>${lead}`;
+    const grid = (cells: string) => `<div class="grid">${cells}</div>`;
+    switch (s.kind) {
+      case 'hero': {
+        const same = s.title.trim().toLowerCase() === spec.name.trim().toLowerCase();
+        let main = `${same ? '' : `<span class="eyebrow">${esc(spec.name)}</span>`}<h1>${esc(s.title)}</h1>${lead}<a class="btn" href="#${esc(spec.sections[1]?.id)}">${CTA[spec.type]}</a>`;
+        if (b) main = `<div class="split"><div>${main}</div><div class="vis"></div></div>`;
+        const links = middle.slice(0, 4).map((m) => `<a href="#${esc(m.id)}">${NAV[m.kind]}</a>`).join('');
+        const words = [spec.name, ...middle.flatMap((m) => (m.items ?? []).map((i) => i.title).filter(Boolean))].slice(0, 8);
+        const run = words.map((w) => `<span>${esc(w)}</span>`).join('').repeat(4);
+        return `<nav class="nav"><b>${esc(spec.name)}</b>${links}</nav><div class="hero-in">${main}</div><div class="marquee" aria-hidden="true"><div>${run}</div></div>`;
+      }
+      case 'features':
+        if (b) return `${head}<div class="rows">${items.map((i, n) => `<div><span class="n">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}</h3><p>${esc(i.body)}</p></div>`).join('')}</div>`;
+        return c ? `${head}<div class="bento">${items.map((i) => card(i)).join('')}</div>` : head + grid(items.map((i) => card(i)).join(''));
+      case 'gallery': {
+        const tiles = items.length ? items : Array.from({ length: 6 }, () => ({ title: '', body: '' }));
+        return `${head}<div class="tiles">${tiles.map((i) => `<div class="tile">${i.title ? `<span>${esc(i.title)}</span>` : ''}</div>`).join('')}</div>`;
+      }
+      case 'testimonials':
+        if (b && items[0]) return `<h2>${esc(s.title)}</h2><p class="big">${esc(items[0].body)}</p><p class="mut">${esc(items[0].title)}</p>${grid(items.slice(1).map((i) => quote(i, 'quote card')).join(''))}`;
+        return c ? `${head}<div class="stack">${items.map((i) => quote(i, 'quote')).join('')}</div>` : head + grid(items.map((i) => quote(i, 'quote card')).join(''));
+      case 'pricing': {
+        if (b) return `${head}<div class="rows tiers">${items.map((i) => `<div><h3>${esc(i.title)}</h3><p>${esc(i.body)}</p></div>`).join('')}</div>`;
+        const hot = !c && items.length > 2 ? Math.floor(items.length / 2) : 0;
+        return head + grid(items.map((i, n) => card(i, n === hot ? 'card tier hot' : 'card tier')).join(''));
+      }
+      case 'contact': {
+        const info = items.length ? `<div class="info">${items.map((i) => `<p><b>${esc(i.title)}</b>${esc(i.body)}</p>`).join('')}</div>` : '';
+        if (b) return `<div class="split"><div>${head}${info}</div><div>${['Name', 'Email', 'Message'].map((f) => `<span class="field">${f}</span>`).join('')}</div></div>`;
+        const btn = `<a class="btn" href="#">${CTA.business}</a>`;
+        return c ? `<div class="band">${head}${btn}</div>` : head + info + btn;
+      }
+      default:
+        if (b) return `<b>${esc(spec.name)}</b><p>${esc(s.body)}</p><div class="fcols">${items.map((i) => `<div><b>${esc(i.title)}</b><p>${esc(i.body)}</p></div>`).join('')}</div>`;
+        return c ? `<p class="word">${esc(spec.name)}</p><p>${esc(s.body)}</p>` : `<p><b>${esc(spec.name)}</b> &middot; ${esc(s.body)}</p>`;
+    }
+  };
+  const sections = spec.sections.map((s) => {
+    const tag = s.kind === 'footer' ? 'footer' : 'section', id = esc(s.id);
+    // The preview has no access to the site's image files: it names the picture instead.
+    const img = s.image ? `<div class="fig"><p class="field">${esc(s.image)}</p></div>` : '';
+    return `<${tag} class="sec k-${s.kind} l-${s.layout}" id="${id}" data-section-id="${id}">${inner(s)}${img}</${tag}>`;
   }).join('');
-  return { css, body };
+  return { css, body: `<div class="t-${spec.type} f-${font}">${sections}</div>` };
 }
 
 // ---- mock (in-memory; mirrors the contract incl. phases, versions, undo/redo) ----

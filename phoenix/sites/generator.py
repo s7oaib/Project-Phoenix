@@ -19,7 +19,14 @@ from phoenix.models.provider import (
     ModelMessage,
     ModelProvider,
 )
-from phoenix.sites.editor import apply_ops, new_section, rule_edit
+from phoenix.sites.editor import (
+    COLORS,
+    STYLES,
+    apply_ops,
+    new_section,
+    rule_edit,
+    style_named,
+)
 from phoenix.sites.prompts import SITE_EDIT_SYSTEM, SITE_SPEC_SYSTEM
 from phoenix.sites.spec import SiteError, SiteSpec, from_model, validate_spec
 
@@ -148,14 +155,53 @@ def fallback_spec(prompt: str, slug: str) -> SiteSpec:
     )
 
 
+STYLE_TOPICS = {
+    "elegant": r"caf[eé]|coffee|restaurant|baker|wedding|hotel|jewel|perfume|spa\b|salon|florist|wine|tea\b|tea ?house|bookshop|museum|law\b|lawyer",
+    "bold": r"gym|fitness|sport|music|band\b|festival|street|burger|pizza|gaming|\bgame|esport|motor|\bcar|fashion|sneaker|event",
+}
+
+
+# More hand-picked colors per look (primary, bg, text), so two sites differ.
+STYLE_COLORS = {
+    "elegant": (("#a8552f", "#faf5ec", "#2b1d14"), ("#9db38a", "#10150f", "#eef2e6")),
+    "bold": (("#d7ff3e", "#0d0f0a", "#ffffff"), ("#ff2e63", "#0c0a12", "#ffffff")),
+    "modern": (("#22c7a9", "#07130f", "#e9fbf6"), ("#2f6bff", "#f7f9ff", "#0d1530")),
+}
+
+
+def styled(spec: SiteSpec, prompt: str) -> SiteSpec:
+    """Give the site the look its prompt names, else the one its topic suits.
+
+    Look and colors are hand-designed; a small model picks poor pairs. A color
+    or dark/light the prompt asks for keeps the colors made for that request.
+    """
+    named = style_named(prompt)
+    topic = next(
+        (s for s, rx in STYLE_TOPICS.items() if re.search(rx, prompt, re.I)), "modern"
+    )
+    font, *default = STYLES[named or topic]
+    choices = (tuple(default), *STYLE_COLORS[named or topic])
+    primary, bg, text = choices[sum(map(ord, prompt)) % len(choices)]
+    data = spec.model_dump(mode="json")
+    theme = data["theme"]
+    asked = re.search(rf"\b(?:{'|'.join(COLORS)}|dark|light)\b", prompt, re.I)
+    theme["font"] = font
+    if data["sections"][0]["layout"] == "a":  # the small model always answers "a"
+        data["sections"][0]["layout"] = "abc"[len(prompt) % 3]
+    if not asked:
+        theme.update(primary=primary, bg=bg, text=text)
+    return validate_spec(data)
+
+
 async def build_spec(prompt: str, slug: str, model: ModelFn | None) -> SiteSpec:
     prompt = prompt.strip()[:500]
     for _ in range(2 if model else 0):
         try:
-            return from_model(parse_json(await model(SITE_SPEC_SYSTEM, prompt)), slug)  # type: ignore[misc]
+            reply = parse_json(await model(SITE_SPEC_SYSTEM, prompt))  # type: ignore[misc]
+            return styled(from_model(reply, slug), prompt)
         except Exception:  # bad JSON, bad spec, provider down or timeout: retry once
             continue
-    return fallback_spec(prompt, slug)
+    return styled(fallback_spec(prompt, slug), prompt)
 
 
 def _brief(spec: SiteSpec) -> dict[str, Any]:
