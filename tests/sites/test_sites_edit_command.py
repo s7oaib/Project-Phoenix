@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -365,5 +366,26 @@ def test_command_routing(tmp_path: Path) -> None:
         out = await handle_command("build a new website for yoga", site, service)
         assert out.site_id and out.site_id != site
         await settle(service)
+
+    asyncio.run(scenario())
+
+
+def test_stop_ends_a_build_and_frees_the_next_one(tmp_path: Path) -> None:
+    import asyncio
+
+    from phoenix.sites.service import SitesService
+
+    async def slow(*_: Any, **__: Any) -> Any:
+        await asyncio.sleep(60)
+
+    async def scenario() -> None:
+        service = SitesService(lambda: tmp_path, lambda: slow)
+        slug = service.start_build("a bakery website")["id"]
+        await asyncio.sleep(0.05)
+        assert service.busy and service.cancel()
+        await asyncio.sleep(0.05)
+        view = service.get(slug)
+        assert (view["status"], view["error"]) == ("failed", "Stopped.")
+        assert not service.busy and not service.cancel()
 
     asyncio.run(scenario())

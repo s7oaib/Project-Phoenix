@@ -30,6 +30,7 @@ import asyncio
 import contextlib
 import importlib
 import logging
+import os
 import re
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -80,6 +81,7 @@ from phoenix.voice.engines.sound import MicrophoneError
 from phoenix.voice.engines.whisper import (
     WAKE_DETECTION_THRESHOLD,
     VoiceModelMissingError,
+    drop_misheard_name,
     stop_phrase_score,
 )
 from phoenix.voice.persona import (
@@ -146,6 +148,7 @@ _ACTION_SUMMARIES: Final = {
     "document.read": "read a document in your workspace",
     "document.create": "create a document in your workspace",
 }
+PROVIDER_START_TRIES: Final = 20
 _FAMILY_SUMMARIES: Final = {
     "filesystem": "read files in your workspace",
     "spotify": "control Spotify",
@@ -384,6 +387,8 @@ class MissionVoiceResponder(VoiceResponder):
         site_status: SiteStatusReader | None = None,
         site_wait_seconds: float = SITE_WAIT_SECONDS,
         timer: TurnTimer | None = None,
+        require_name: bool = False,
+        stop_work: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         super().__init__("voice_mission_responder")
         self._missions = missions
@@ -400,6 +405,9 @@ class MissionVoiceResponder(VoiceResponder):
         self._site_status = site_status
         self._site_wait = site_wait_seconds
         self._timer = timer or TurnTimer()
+        self._require_name = require_name
+        self._stop_work = stop_work
+        self.only_called = False  # the last turn was a bare "Phoenix"
         self.conversation_id: str | None = None
         self.mission_id: str | None = None
         self.active_site_id: str | None = None
@@ -518,10 +526,17 @@ class MissionVoiceResponder(VoiceResponder):
         return spoken
 
     async def stopped(self, turn_id: str) -> None:
-        """After "Stop, Phoenix": say "Yes boss, tell me" and listen."""
+        """After "Stop, Phoenix": end all work, say "Yes boss, tell me", listen."""
+        await self._stop_everything()
         if self._ready is not None:
             with contextlib.suppress(Exception):
                 await self._ready(turn_id)
+
+    async def _stop_everything(self) -> None:
+        self._approval = None  # its question is no longer being asked
+        if self._stop_work is not None:
+            with contextlib.suppress(Exception):
+                await self._stop_work()
 
     async def respond(self, request: VoiceResponseRequest) -> VoiceResponseDraft:
         return await self._respond(request, None)
@@ -538,10 +553,22 @@ class MissionVoiceResponder(VoiceResponder):
     ) -> VoiceResponseDraft:
         accepted = VoiceResponseRequest.model_validate(request)
         text = strip_wake_phrase(accepted.transcript_text).strip()
-        if not text:
+        if self._require_name and text == accepted.transcript_text.strip():
+            text = drop_misheard_name(text)
+        stop = stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD
+        self.only_called = not text or stop
+        if stop:  # "Phoenix, stop": end all work, then just listen
+            await self._stop_everything()
+            spoken = READY_LINE
+        elif (
+            self._require_name
+            and self.awaiting_approval is not None
+            and text == accepted.transcript_text.strip()  # no "Phoenix"
+            and spoken_reply(text) not in GRANT_REPLIES | DENY_REPLIES
+        ):
+            spoken = "Please say granted or denied."  # it runs nothing
+        elif not text:
             spoken = READY_LINE  # a bare "Phoenix": always answer, audibly
-        elif stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD:
-            spoken = READY_LINE  # "Stop, Phoenix": nothing to run, just listen
         else:
             turn_id = accepted.turn_id
             ack = None
@@ -714,7 +741,15 @@ def health_probes(
         )
 
     async def model_provider() -> StartupCheckStatus:
-        return _status(await health.providers_ok())
+        ready = await health.providers_ok()
+        if os.environ.get("PHOENIX_WAKE_ON_START") == "1":
+            # The listener has just started Ollama too: give it up to 20 s.
+            for _ in range(PROVIDER_START_TRIES):
+                if ready:
+                    break
+                await asyncio.sleep(1)
+                ready = await health.providers_ok()
+        return _status(ready)
 
     async def tool_registry() -> StartupCheckStatus:
         return _status(bool(tools.list_tools()))
@@ -763,7 +798,9 @@ class VoiceService:
         site_command: SiteCommand | None = None,
         site_status: SiteStatusReader | None = None,
         cache_dir: Path | None = None,
+        stop_work: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self._stop_work = stop_work
         self._missions = missions
         self._partials = partial_answers
         self._may_approve = may_approve  # PHX-135: None = voice never decides
@@ -898,6 +935,8 @@ class VoiceService:
                 site_command=self._site_command,
                 site_status=self._site_status,
                 timer=timer,
+                require_name=self._config is not None and self._config.require_name,
+                stop_work=self._stop_work,
             )
             self._responder = responder
             pipeline = VoicePipeline(

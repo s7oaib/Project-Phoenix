@@ -67,6 +67,7 @@ from phoenix.tools.screenshot import (
     screenshot_tool_definitions,
 )
 from phoenix.voice.conversation import VoiceResponseRequest
+from phoenix.voice.engines.whisper import drop_misheard_name
 
 SESSION = "session-1"
 NOW = datetime(2026, 10, 24, 9, 0, tzinfo=UTC)
@@ -451,6 +452,24 @@ def test_stale_request_is_not_decided() -> None:
     draft = asyncio.run(responder.respond(_ask("granted")))
     assert missions.calls == []
     assert draft.response_text == "That request is no longer waiting."
+
+
+def test_with_require_name_chatter_does_not_replace_the_reply() -> None:
+    missions, clock = _Missions(), _Clock()
+    responder = _waiting(missions, clock)
+    responder._require_name = True
+    responder.open_approval_window()
+    draft = asyncio.run(responder.respond(_ask("what time is it")))
+    assert "granted or denied" in draft.response_text and missions.calls == []
+    assert responder.awaiting_approval is not None
+    asyncio.run(responder.respond(_ask("granted")))
+    assert missions.calls != []
+
+
+def test_a_misheard_name_is_dropped() -> None:
+    assert drop_misheard_name("Finix, open YouTube") == "open YouTube"
+    for text in ("open YouTube", "play Felix", "find my notes", "fix the page"):
+        assert drop_misheard_name(text) == text
 
 
 def test_workspace_rule_blocks_a_spoken_grant_but_not_a_deny() -> None:

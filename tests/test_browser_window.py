@@ -313,3 +313,22 @@ def test_a_failed_page_is_reported() -> None:
     assert outcome.answer is None and not outcome.record.verified
     outcome = fx.say("stop the music then open a new tab")
     assert "couldn't open a new tab" in outcome.answer
+
+
+def test_stop_skips_the_steps_left() -> None:
+    box = Fixture()
+
+    def stop(_: float) -> None:  # said during the first pause
+        box.tool._sleep = lambda _: None  # once: halt() pauses too, on the worker
+        box.tool.halt()
+
+    box.tool._sleep = stop
+    box.say("open youtube and open a new tab and search for cats")
+    assert not any("search" in tab for tab in box.tabs)
+
+
+def test_a_new_command_runs_after_stop() -> None:
+    box = Fixture()
+    box.say("open youtube")
+    box.tool.halt()
+    assert box.say("open a new tab").answer == "Opened a new tab."

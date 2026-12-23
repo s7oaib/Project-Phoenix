@@ -590,9 +590,24 @@ class RisePhoenixStartupCoordinator:
             # Preserve the original abort; do not invent rollback success.
             pass
 
+    async def _detected(self, accepted: RisePhoenixStartupRequest) -> bool:
+        raw_cap = await self._wake.capabilities()
+        self._check()
+        capabilities = WakeWordCapabilities.model_validate(raw_cap)
+        capabilities.validate_provider(self._wake.provider_id)
+        if DEFAULT_WAKE_PHRASE not in capabilities.supported_phrases:
+            raise ValueError
+        raw_detection = await self._wake.detect(accepted.wake_request)
+        self._check()
+        detection = WakeWordDetection.model_validate(raw_detection)
+        detection.validate_request(accepted.wake_request, self._wake.provider_id)
+        return detection.detected
+
     async def handle_wake(
-        self, request: RisePhoenixStartupRequest
+        self, request: RisePhoenixStartupRequest, *, heard: bool = False
     ) -> RisePhoenixStartupResult | None:
+        """``heard``: the always-on listener already heard the phrase and opened
+        the app, so the wake check on ``request``'s audio is skipped."""
         self._bind()
         accepted = RisePhoenixStartupRequest.model_validate(request)
         if self._active is not None:
@@ -610,22 +625,14 @@ class RisePhoenixStartupCoordinator:
         activation_attempted = False
         try:
             try:
-                raw_cap = await self._wake.capabilities()
-                self._check()
-                capabilities = WakeWordCapabilities.model_validate(raw_cap)
-                capabilities.validate_provider(self._wake.provider_id)
-                if DEFAULT_WAKE_PHRASE not in capabilities.supported_phrases:
-                    raise ValueError
-                raw_detection = await self._wake.detect(accepted.wake_request)
-                self._check()
-                detection = WakeWordDetection.model_validate(raw_detection)
-                detection.validate_request(
-                    accepted.wake_request, self._wake.provider_id
-                )
+                if heard:
+                    detected = True
+                else:
+                    detected = await self._detected(accepted)
             except Exception:
                 self._check()
                 raise StartupError(StartupErrorCode.WAKE_FAILURE) from None
-            if not detection.detected:
+            if not detected:
                 return None
             await self._publish(EventType.PHOENIX_STARTED, accepted)
             self._check()
