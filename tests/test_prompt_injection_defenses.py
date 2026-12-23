@@ -2095,8 +2095,6 @@ PHX_EXPO_INTEGRATION_COMMIT = "185de8923bcc4778391c940b56696ce16c147b47"
 PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/ack.py",
     "phoenix/voice/persona.py",
-    "phoenix/voice/engines/pipeline.py",
-    "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
 )
 # Website designer (ADR-300 to ADR-304) registers the sites and command routers
@@ -2110,7 +2108,6 @@ PHX_SITES_PATHS = ("phoenix/api/routes/__init__.py",)
 PHX_141_FORMAT_COMMIT = "40dd772ec6932425ba706d06b6b6f020950720a9"
 PHX_141_FORMAT_PATHS = (
     "phoenix/api/routes/permissions.py",
-    "phoenix/sites/service.py",
     "phoenix/sites/review.py",
 )
 # PHX-141 fix commit: server.py builds screen vision fail-soft (a model URL the
@@ -2220,9 +2217,21 @@ PHX_158_PATHS = (
     "apps/desktop/src/hud/hud.css",
     "phoenix/agents/mission_events.py",
     "phoenix/agents/quick_commands.py",
+)
+# PHX-159 (ADR-338) adds the name rule and the shared stop: voice/engines/pipeline.py
+# left PHX-EXPO-INTEGRATION; voice/engines/whisper.py left PHX-EXPO-INTEGRATION;
+# sites/service.py left PHX-141-FORMAT; api/missions.py left PHX-158; api/server.py
+# left PHX-158; api/voice.py left PHX-158.
+PHX_159_COMMIT = "1a31b0c65349ee1c4ce517d37eb5c4e46c1efafd"
+PHX_159_PATHS = (
     "phoenix/api/missions.py",
+    "phoenix/api/routes/command.py",
     "phoenix/api/server.py",
     "phoenix/api/voice.py",
+    "phoenix/sites/service.py",
+    "phoenix/voice/engines/pipeline.py",
+    "phoenix/voice/engines/whisper.py",
+    "phoenix/voice/startup/__init__.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
@@ -2321,6 +2330,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_151_PATHS
         and path not in PHX_152_PATHS
         and path not in PHX_153_PATHS
+        and path not in PHX_159_PATHS
         and path not in PHX_158_PATHS
         and path not in PHX_157_PATHS
         and path not in PHX_154_PATHS
@@ -2398,6 +2408,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_155_COMMIT, path) for path in PHX_155_PATHS]
     baselines += [(PHX_157_COMMIT, path) for path in PHX_157_PATHS]
     baselines += [(PHX_158_COMMIT, path) for path in PHX_158_PATHS]
+    baselines += [(PHX_159_COMMIT, path) for path in PHX_159_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
