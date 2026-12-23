@@ -16,7 +16,10 @@ microphone source:
    microphone keeps feeding a stricter barge-in detector; sustained speech
    interrupts playback and the speech becomes the next turn.
 3. Follow-ups need no wake phrase until ``follow_up_timeout_seconds`` pass in
-   silence; then the pipeline sleeps again.
+   silence; then the pipeline sleeps again. With ``require_name`` every request
+   must start with "Phoenix": anything else is ignored silently. Only the reply
+   to a permission question, and the one request right after a bare "Phoenix"
+   ("Yes boss, tell me"), need no name.
 
 Failures stay inside voice (INV-015, INV-016): a failed transcription is
 retried silently a few times before the turn falls back to text; a failed
@@ -176,6 +179,9 @@ class VoicePipelineConfig:
     wake_with_request_seconds: float = 2.2
     follow_up_timeout_seconds: float = 30.0
     max_consecutive_stt_failures: int = 3
+    require_name: bool = False  # every request starts with "Phoenix"
+    # After a bare "Phoenix", how long the next request needs no name.
+    called_seconds: float = 10.0
 
 
 _PHOENIX_FIRST = re.compile(
@@ -319,7 +325,7 @@ class _Utterance:
 
 @dataclass
 class _TurnContext:
-    recent: deque[PcmAudioFrame] = field(default_factory=lambda: deque(maxlen=12))
+    recent: deque[PcmAudioFrame] = field(default_factory=lambda: deque(maxlen=20))
     interrupted: bool = False
     stopped: bool = False  # "Stop, Phoenix" heard while thinking
     heard: list[PcmAudioFrame] = field(default_factory=list)  # the utterance so far
@@ -389,6 +395,7 @@ class VoicePipeline:
         self._wake_failures = 0
         self._state = VoicePipelineState.STARTING
         self._seed: list[PcmAudioFrame] = []
+        self._called_until: float | None = None  # require_name: just called
         self.wake_count = 0
         self.turn_count = 0
 
@@ -442,10 +449,12 @@ class VoicePipeline:
     async def _capture(self, *, wake: bool) -> _Utterance | None:
         """The next utterance; None when the follow-up window lapses."""
         cfg = self._config
+        # With require_name a wake utterance usually holds the whole request.
+        short = wake and not cfg.require_name
         end_frames = (
-            cfg.wake_end_silence_frames if wake else cfg.command_end_silence_frames
+            cfg.wake_end_silence_frames if short else cfg.command_end_silence_frames
         )
-        limit = cfg.max_wake_utterance_frames if wake else cfg.max_command_frames
+        limit = cfg.max_wake_utterance_frames if short else cfg.max_command_frames
         pre: deque[PcmAudioFrame] = deque(maxlen=cfg.pre_roll_frames)
         buffer: list[PcmAudioFrame] = []
         in_speech, run, silence, voiced = False, 0, 0, 0
@@ -613,6 +622,7 @@ class VoicePipeline:
                 pass  # no spoken confirmation is not a failure
         self._c.microphone.drain()
         self._listen_again()
+        self._called()
         await self._publish(VoicePipelineState.LISTENING, turn_id=turn_id)
 
     async def _watch(
@@ -678,7 +688,9 @@ class VoicePipeline:
                 result.outcome is VoiceTurnOutcome.INTERRUPTED
             )
             if interrupted:
-                self._seed = list(context.recent)[-self._config.barge_in_frames :]
+                # Keep the start of "Phoenix" when the name decides.
+                keep = 0 if self._config.require_name else self._config.barge_in_frames
+                self._seed = list(context.recent)[-keep:]
             else:
                 self._c.microphone.drain()
             self._listen_again()
@@ -692,6 +704,29 @@ class VoicePipeline:
             return
         self._deadline = None
         await self._publish(VoicePipelineState.SLEEPING, turn_id=turn_id)
+
+    def _called(self) -> None:
+        self._called_until = self._now() + self._config.called_seconds
+
+    def _called_if_bare(self) -> None:
+        if getattr(self._responder, "only_called", False):
+            self._called()
+
+    async def _addressed(self, utterance: _Utterance) -> bool:
+        """Whether PHOENIX may act on this: named, just called, or answering its
+        permission question. A failed check counts as not addressed."""
+        if not self._config.require_name:
+            return True
+        until, self._called_until = self._called_until, None
+        if until is not None and self._now() < until:
+            return True
+        if getattr(self._responder, "awaiting_approval", None) is not None:
+            return True
+        try:
+            detection = await self._c.wake.detect(_wake_request(utterance.pcm))
+        except Exception:
+            return False
+        return detection.detected
 
     def _listen_again(self) -> None:
         self._deadline = self._now() + self._config.follow_up_timeout_seconds
@@ -712,6 +747,7 @@ class VoicePipeline:
                 await self._manager.activate(self.session_id)
                 self._c.microphone.drain()
                 self._listen_again()
+                self._called()
                 await self._publish(VoicePipelineState.LISTENING)
                 say = getattr(self._responder, "stopped", None)  # "Yes boss, tell me."
                 if say is not None:
@@ -733,6 +769,9 @@ class VoicePipeline:
                     seconds = len(utterance.pcm) / _BYTES_PER_SECOND
                     if seconds >= self._config.wake_with_request_seconds:
                         await self._turn(utterance)
+                        self._called_if_bare()
+                    else:
+                        self._called()
                     continue
                 command = await self._capture(wake=False)
                 if command is None:
@@ -740,7 +779,10 @@ class VoicePipeline:
                     self._deadline = None
                     await self._publish(VoicePipelineState.SLEEPING)
                     continue
+                if not await self._addressed(command):
+                    continue  # not for PHOENIX: no answer, no sound
                 await self._turn(command)
+                self._called_if_bare()
         finally:
             for close in (self._manager.aclose, self._close_coordinator):
                 try:

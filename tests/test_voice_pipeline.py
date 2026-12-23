@@ -478,6 +478,7 @@ class Rig:
         ritual: bool = False,
         output_seconds: float = 0.02,
         follow_up: float = 3.0,
+        require_name: bool = False,
     ) -> None:
         self.clock = FakeClock()
         self.mic = FakeMic(self.clock)
@@ -500,7 +501,9 @@ class Rig:
             self.responder,
             on_state=self.record,
             startup_probes=probes() if ritual else None,
-            config=VoicePipelineConfig(follow_up_timeout_seconds=follow_up),
+            config=VoicePipelineConfig(
+                follow_up_timeout_seconds=follow_up, require_name=require_name
+            ),
             clock=self.clock,
         )
 
@@ -1129,6 +1132,27 @@ def test_wake_listen_answer_speak_then_sleep_after_the_follow_up_window() -> Non
     assert "speaking" in states and states[-1] == "sleeping"
     assert {c.session_id for c in rig.changes} == {rig.pipeline.session_id}
     assert rig.mic.started == 1
+
+
+def test_with_require_name_an_unnamed_follow_up_is_ignored() -> None:
+    rig = Rig(require_name=True, follow_up=30.0)
+    rig.wake.decisions.extend([True, False, True])
+    rig.stt.texts.extend(["what time is it", "Phoenix, open YouTube"])
+    first_wake(rig)  # a bare "Phoenix": the next request needs no name
+    rig.mic.gate(rig.state_is(VoicePipelineState.LISTENING))
+    command(rig)
+    rig.mic.gate(lambda: rig.pipeline.turn_count == 1 and rig.output.statuses != [])
+    rig.mic.gate(rig.state_is(VoicePipelineState.LISTENING))
+    command(rig)  # no name: ignored
+    rig.mic.gate(lambda: rig.wake.calls == 2)
+    command(rig)  # named
+
+    async def scenario() -> None:
+        await rig.run_until(lambda: len(rig.output.played) == 3)
+
+    run(scenario())
+    assert rig.responder.transcripts == ["what time is it", "Phoenix, open YouTube"]
+    assert rig.wake.calls == 3 and rig.stt.calls == 2
 
 
 def test_first_wake_runs_the_rise_phoenix_ritual_then_later_wakes_chime() -> None:

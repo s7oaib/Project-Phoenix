@@ -196,6 +196,20 @@ def wake_phrase_score(text: str) -> float:
     return best
 
 
+_MISHEARD: Final = _PHOENIX_FORMS | {
+    "finix", "finnix", "fenex", "phenics", "phoenics", "phoneix", "phonix", "felix",
+    "venix", "phoenicks",
+}  # fmt: skip
+
+
+def drop_misheard_name(text: str) -> str:
+    """Drop a leading word heard almost as "Phoenix" ("Finix, open YouTube")."""
+    found = re.match(r"\W*(?:(?:okay|ok|hey|hi)\W+)?([\w']+)\W*", text, re.IGNORECASE)
+    if found and found[1].lower() in _MISHEARD:
+        return text[found.end() :]
+    return text
+
+
 _STOP_FORMS: Final = frozenset({"stop", "stops", "stopped", "halt", "cancel", "enough"})
 _STOP_EXTRAS: Final = frozenset({"it", "that", "now", "please", "hey", "ok", "okay"})
 

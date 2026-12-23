@@ -80,6 +80,7 @@ from phoenix.voice.engines.sound import MicrophoneError
 from phoenix.voice.engines.whisper import (
     WAKE_DETECTION_THRESHOLD,
     VoiceModelMissingError,
+    drop_misheard_name,
     stop_phrase_score,
 )
 from phoenix.voice.persona import (
@@ -384,6 +385,7 @@ class MissionVoiceResponder(VoiceResponder):
         site_status: SiteStatusReader | None = None,
         site_wait_seconds: float = SITE_WAIT_SECONDS,
         timer: TurnTimer | None = None,
+        require_name: bool = False,
     ) -> None:
         super().__init__("voice_mission_responder")
         self._missions = missions
@@ -400,6 +402,8 @@ class MissionVoiceResponder(VoiceResponder):
         self._site_status = site_status
         self._site_wait = site_wait_seconds
         self._timer = timer or TurnTimer()
+        self._require_name = require_name
+        self.only_called = False  # the last turn was a bare "Phoenix"
         self.conversation_id: str | None = None
         self.mission_id: str | None = None
         self.active_site_id: str | None = None
@@ -538,7 +542,19 @@ class MissionVoiceResponder(VoiceResponder):
     ) -> VoiceResponseDraft:
         accepted = VoiceResponseRequest.model_validate(request)
         text = strip_wake_phrase(accepted.transcript_text).strip()
-        if not text:
+        if self._require_name and text == accepted.transcript_text.strip():
+            text = drop_misheard_name(text)
+        self.only_called = (
+            not text or stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD
+        )
+        if (
+            self._require_name
+            and self.awaiting_approval is not None
+            and text == accepted.transcript_text.strip()  # no "Phoenix"
+            and spoken_reply(text) not in GRANT_REPLIES | DENY_REPLIES
+        ):
+            spoken = "Please say granted or denied."  # it runs nothing
+        elif not text:
             spoken = READY_LINE  # a bare "Phoenix": always answer, audibly
         elif stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD:
             spoken = READY_LINE  # "Stop, Phoenix": nothing to run, just listen
@@ -898,6 +914,7 @@ class VoiceService:
                 site_command=self._site_command,
                 site_status=self._site_status,
                 timer=timer,
+                require_name=self._config is not None and self._config.require_name,
             )
             self._responder = responder
             pipeline = VoicePipeline(

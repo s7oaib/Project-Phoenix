@@ -175,6 +175,7 @@ from phoenix.tools.youtube_transcript import (
     YouTubeTranscriptTool,
     youtube_transcript_tool_definitions,
 )
+from phoenix.voice.engines.pipeline import VoicePipelineConfig
 from phoenix.web.duckduckgo import DuckDuckGoSearchProvider
 from phoenix.web.page_fetch import HttpPageFetcher
 
@@ -1031,6 +1032,11 @@ async def open_services(
             factory=voice_factory,
             models_dir=config.voice_models_dir,
             partial_answers=partials,
+            # The owner's rule: spoken requests start with "Phoenix". "Phoenix,
+            # open YouTube" is shorter than the usual wake-with-request length.
+            config=VoicePipelineConfig(
+                require_name=True, wake_with_request_seconds=1.3
+            ),
             # PHX-135 (ADR-245/246): the route's workspace rule, for voice too.
             may_approve=lambda record: _approvable(record, workspace),
         )
