@@ -2176,7 +2176,6 @@ PHX_149_PATHS = ("phoenix/tools/document_files.py",)
 # PHX_144_PATHS, triage.py left PHX_144_PATHS.
 PHX_150_COMMIT = "e103f26404029e72820398af636b5a3aaf8db9c8"
 PHX_150_PATHS = (
-    "phoenix/agents/control_steps.py",
     "phoenix/agents/research_steps.py",
     "phoenix/agents/responders.py",
     "phoenix/agents/triage.py",
@@ -2199,6 +2198,13 @@ PHX_154_COMMIT = "0b5cbd6400cba77bde819f3543a9183ab2687c55"
 PHX_154_PATHS = (
     "phoenix/agents/prompts.py",
     "phoenix/agents/runtime.py",
+)
+# PHX-155 (ADR-335) gives a browser click step one retry: control_steps.py left
+# the PHX-150 pin; control_prompts.py was unpinned (compared with origin/main).
+PHX_155_COMMIT = "7c136affa6ba899cb44b0241ee24a867684e9bd5"
+PHX_155_PATHS = (
+    "phoenix/agents/control_prompts.py",
+    "phoenix/agents/control_steps.py",
 )
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
@@ -2299,6 +2305,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_152_PATHS
         and path not in PHX_153_PATHS
         and path not in PHX_154_PATHS
+        and path not in PHX_155_PATHS
         and path not in PHX_142_PATHS
         and path not in PHX_146_PATHS
         and path not in PHX_147_PATHS
@@ -2369,6 +2376,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_152_COMMIT, path) for path in PHX_152_PATHS]
     baselines += [(PHX_153_COMMIT, path) for path in PHX_153_PATHS]
     baselines += [(PHX_154_COMMIT, path) for path in PHX_154_PATHS]
+    baselines += [(PHX_155_COMMIT, path) for path in PHX_155_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
