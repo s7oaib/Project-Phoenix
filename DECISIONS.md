@@ -8297,3 +8297,23 @@ look comes from the request's own words, else from the topic. "Make it bold",
 a test keeps them equal. Reduced-motion settings are honoured.
 
 Limits: no scripts and no web fonts. Reviews and prices on a page are model text.
+
+## ADR-337 — PHOENIX controls its own browser window
+
+Status: Accepted (owner, 2026-12-23)
+Date: 2026-12-23
+Ticket: PHX-158
+
+Context: quick commands could only open links in the user's browser, so "stop the
+music", "close that tab" or a chain of requests could not work.
+
+Decision: `desktop.browser_window` runs a fixed set of steps (open, search, play,
+pause, resume, new tab, close tab, close) in one Edge window that PHOENIX starts
+itself, with no user profile. PermissionEngine decides once per command; a
+session grant covers later ones. It never touches the user's own windows, takes
+no free URL and types nothing. A song is picked from the results page in that
+window. Spoken file names are matched to files in the active workspace only; an
+unclear match asks which file. The model warm-up is retried when Ollama is late.
+
+Limits: Edge must be installed. YouTube and Bing page changes can break a step,
+which is then reported as not done.
