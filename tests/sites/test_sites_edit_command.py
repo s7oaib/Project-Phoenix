@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -369,12 +370,12 @@ def test_command_routing(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
-def test_stop_ends_a_build_and_frees_the_next_one(tmp_path):
+def test_stop_ends_a_build_and_frees_the_next_one(tmp_path: Path) -> None:
     import asyncio
 
     from phoenix.sites.service import SitesService
 
-    async def slow(*_, **__):
+    async def slow(*_: Any, **__: Any) -> Any:
         await asyncio.sleep(60)
 
     async def scenario() -> None:
