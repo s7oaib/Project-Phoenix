@@ -8317,3 +8317,24 @@ unclear match asks which file. The model warm-up is retried when Ollama is late.
 
 Limits: Edge must be installed. YouTube and Bing page changes can break a step,
 which is then reported as not done.
+
+## ADR-338 — Spoken requests start with "Phoenix"; "Phoenix, stop" ends all work
+
+Status: Accepted (owner, 2026-12-23)
+Date: 2026-12-23
+Ticket: PHX-159
+
+Context: during a conversation any speech in the room became a request, and
+"stop" ended only the reply: site builds, browser steps and queued missions ran on.
+
+Decision: in the desktop backend a spoken request must contain the name
+(`require_name`). Exceptions: "granted" or "denied" to a permission question,
+"stop" while PHOENIX is thinking, and one request within 10 seconds of a bare
+"Phoenix", of a stop, or of the wake phrase opening the app. Typed requests need
+no name. A spoken or typed stop goes through one `stop_work`: it halts the
+browser steps and pauses its music, cancels the site build and cancels the
+running and queued missions. When the wake phrase opens the app, the startup
+speech is played after the real health checks.
+
+Limits: a stopped quick command keeps no trace of its tool call, only the emitted
+events. The name check uses the small wake model, which can miss the name.
