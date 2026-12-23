@@ -501,6 +501,26 @@ class VoicePipeline:
         except Exception:
             pass  # the chime is a courtesy; listening continues without it
 
+    async def _introduce(self) -> bool:
+        """The startup speech with its real health checks, when "Phoenix, Rise"
+        opened the app; False if there is none or it failed."""
+        if self._coordinator is None:
+            return False
+        self._ritual_done = True
+        try:
+            result = await self._coordinator.handle_wake(
+                RisePhoenixStartupRequest(
+                    startup_id=str(uuid4()),
+                    session_id=self.session_id,
+                    wake_request=_wake_request(bytes(960)),
+                    tts_voice_profile_id=self._c.voice_profile_id,
+                ),
+                heard=True,
+            )
+        except StartupError:
+            return self._manager.state is VoiceConversationState.LISTENING
+        return result is not None
+
     async def _wake(self, utterance: _Utterance) -> str | None:
         """None, or how the conversation started: "ritual" or "earcon"."""
         request = _wake_request(utterance.pcm)
@@ -744,13 +764,15 @@ class VoicePipeline:
         await self._publish(VoicePipelineState.SLEEPING)
         if os.environ.get("PHOENIX_WAKE_ON_START") == "1":  # the listener opened us
             try:
-                await self._manager.activate(self.session_id)
+                introduced = await self._introduce()
+                if not introduced:
+                    await self._manager.activate(self.session_id)
                 self._c.microphone.drain()
                 self._listen_again()
                 self._called()
                 await self._publish(VoicePipelineState.LISTENING)
                 say = getattr(self._responder, "stopped", None)  # "Yes boss, tell me."
-                if say is not None:
+                if say is not None and not introduced:
                     await say(str(uuid4()))
                 self._c.microphone.drain()
             except Exception:

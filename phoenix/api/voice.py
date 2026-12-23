@@ -30,6 +30,7 @@ import asyncio
 import contextlib
 import importlib
 import logging
+import os
 import re
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -147,6 +148,7 @@ _ACTION_SUMMARIES: Final = {
     "document.read": "read a document in your workspace",
     "document.create": "create a document in your workspace",
 }
+PROVIDER_START_TRIES: Final = 20
 _FAMILY_SUMMARIES: Final = {
     "filesystem": "read files in your workspace",
     "spotify": "control Spotify",
@@ -730,7 +732,15 @@ def health_probes(
         )
 
     async def model_provider() -> StartupCheckStatus:
-        return _status(await health.providers_ok())
+        ready = await health.providers_ok()
+        if os.environ.get("PHOENIX_WAKE_ON_START") == "1":
+            # The listener has just started Ollama too: give it up to 20 s.
+            for _ in range(PROVIDER_START_TRIES):
+                if ready:
+                    break
+                await asyncio.sleep(1)
+                ready = await health.providers_ok()
+        return _status(ready)
 
     async def tool_registry() -> StartupCheckStatus:
         return _status(bool(tools.list_tools()))
