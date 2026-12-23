@@ -45,14 +45,24 @@ MIN_BLOCKS, MAX_BLOCKS = 5, 40  # 0.5 s to 4 s
 COOLDOWN_SECONDS = 25
 
 
-def is_wake(text: str) -> bool:
-    """True when "Phoenix" (or a mishearing: fenix, finix) is among the first three words.
+# "rise" and the ways Whisper tiny.en mishears it.
+RISE_WORDS = {"rise", "rice", "rize", "rises", "arise", "raise"}
 
-    So "Phoenix", "hey Phoenix", "Phoenix, rise" and "Rise, Phoenix" all wake it.
+
+def is_wake(text: str) -> bool:
+    """True for "Phoenix, rise" or "Rise, Phoenix" (side by side, in the first four words).
+
+    "Phoenix" may be misheard (fenix, finix). "Phoenix" alone does not wake it, so talking
+    about PHOENIX in a presentation does not open the app.
     """
-    words = re.sub(r"[^a-z ]", " ", text.lower()).split()
+    words = re.sub(r"[^a-z ]", " ", text.lower()).split()[:4]
+
+    def phoenix(word: str) -> bool:
+        return difflib.SequenceMatcher(None, word, "phoenix").ratio() >= 0.6
+
     return any(
-        difflib.SequenceMatcher(None, w, "phoenix").ratio() >= 0.6 for w in words[:3]
+        (phoenix(a) and b in RISE_WORDS) or (a in RISE_WORDS and phoenix(b))
+        for a, b in zip(words, words[1:], strict=False)
     )
 
 

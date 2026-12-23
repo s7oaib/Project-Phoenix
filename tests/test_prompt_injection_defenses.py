@@ -2098,7 +2098,6 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/pipeline.py",
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
-    "phoenix/api/voice.py",
 )
 # Website designer (ADR-300 to ADR-304) registers the sites and command routers
 # in routes/__init__.py; it left the train block and is pinned at that commit.
@@ -2153,7 +2152,6 @@ PHX_145_PATHS: tuple[str, ...] = ()
 PHX_147_COMMIT = "7ea0022951bba881d0bdaa89bf4cc6b9b3442443"
 PHX_147_PATHS = (
     "apps/desktop/src/adapters/ConnectedApp.tsx",
-    "phoenix/agents/mission_events.py",
     "phoenix/agents/tool_steps.py",
 )
 # PHX-148 (ADR-328) adds the D2 create retry, D4 title quotes and the created-file
@@ -2184,7 +2182,7 @@ PHX_151_PATHS = ("phoenix/agents/mission_recovery.py",)
 # PHX-152 (ADR-332) keeps a paused mission's plan for its approved re-run:
 # runtime.py left the PHX-151 pin, api/missions.py the PHX-140 pin.
 PHX_152_COMMIT = "8703c01d5796bb7acfc58a314eac74bc549f52bf"
-PHX_152_PATHS = ("phoenix/api/missions.py",)
+PHX_152_PATHS: tuple[str, ...] = ()
 # PHX-153 (ADR-333) rewords one line of the combined planner (phoenix-prompts-v9):
 # prompts.py left the PHX-148 pin.
 PHX_153_COMMIT = "2db1b78aff4351d898336d7ad13a1724167cd84f"
@@ -2214,6 +2212,18 @@ PHX_157_PATHS = (
     "phoenix/sites/generator.py",
     "phoenix/sites/render.py",
 )
+# PHX-158 (ADR-337) adds PHOENIX's own browser window: api/voice.py left
+# PHX-EXPO-INTEGRATION; agents/mission_events.py left PHX-147; api/missions.py left
+# PHX-152; api/server.py left PHX-146.
+PHX_158_COMMIT = "6215c1f070b70a73867f5378a3214c0bf307855e"
+PHX_158_PATHS = (
+    "apps/desktop/src/hud/hud.css",
+    "phoenix/agents/mission_events.py",
+    "phoenix/agents/quick_commands.py",
+    "phoenix/api/missions.py",
+    "phoenix/api/server.py",
+    "phoenix/api/voice.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
@@ -2229,7 +2239,6 @@ PHX_146_COMMIT = "2c132eb9d056ebf4f9a25b46f59676b0375b6459"
 PHX_146_PATHS = (
     "apps/desktop/src/adapters/connected.css",
     "apps/desktop/src/adapters/core.ts",
-    "phoenix/api/server.py",
 )
 
 
@@ -2312,6 +2321,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_151_PATHS
         and path not in PHX_152_PATHS
         and path not in PHX_153_PATHS
+        and path not in PHX_158_PATHS
         and path not in PHX_157_PATHS
         and path not in PHX_154_PATHS
         and path not in PHX_155_PATHS
@@ -2387,6 +2397,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_154_COMMIT, path) for path in PHX_154_PATHS]
     baselines += [(PHX_155_COMMIT, path) for path in PHX_155_PATHS]
     baselines += [(PHX_157_COMMIT, path) for path in PHX_157_PATHS]
+    baselines += [(PHX_158_COMMIT, path) for path in PHX_158_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
