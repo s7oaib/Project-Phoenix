@@ -317,7 +317,12 @@ def test_a_failed_page_is_reported() -> None:
 
 def test_stop_skips_the_steps_left() -> None:
     box = Fixture()
-    box.tool._sleep = lambda _: box.tool.halt()  # said during the first pause
+
+    def stop(_: float) -> None:  # said during the first pause
+        box.tool._sleep = lambda _: None  # once: halt() pauses too, on the worker
+        box.tool.halt()
+
+    box.tool._sleep = stop
     box.say("open youtube and open a new tab and search for cats")
     assert not any("search" in tab for tab in box.tabs)
 
