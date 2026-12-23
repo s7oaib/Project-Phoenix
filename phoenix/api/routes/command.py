@@ -9,11 +9,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import StringConstraints
 
-from phoenix.api.routes.common import Contract
+from phoenix.api.routes.common import Contract, services
 from phoenix.api.routes.missions import chat
 from phoenix.api.routes.schemas import ChatRequest
 from phoenix.api.routes.sites import sites
 from phoenix.sites.command import handle_command
+from phoenix.voice.engines.whisper import WAKE_DETECTION_THRESHOLD, stop_phrase_score
 
 router = APIRouter()
 
@@ -37,6 +38,13 @@ class CommandResult(Contract):
 
 @router.post("/command", response_model=CommandResult)
 async def command(body: CommandRequest, request: Request) -> CommandResult:
+    if stop_phrase_score(body.text) >= WAKE_DETECTION_THRESHOLD:
+        stop = services(request).stop_work
+        if stop is not None:
+            await stop()
+            return CommandResult(
+                kind="site", site_id=body.active_site_id, message="Stopped everything."
+            )
     outcome = await handle_command(body.text, body.active_site_id, sites(request))
     if outcome.kind == "site":
         return CommandResult(

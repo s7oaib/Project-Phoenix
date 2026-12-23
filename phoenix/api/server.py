@@ -148,6 +148,7 @@ from phoenix.security.audit import AuditTrail
 from phoenix.security.permissions import PermissionPolicy
 from phoenix.security.prompt_injection import PromptInjectionGuard
 from phoenix.security.secrets import WindowsCredentialStore
+from phoenix.sites.service import get_default as default_sites
 from phoenix.tools.browser import BrowserTool
 from phoenix.tools.browser_setup import (
     PLAYWRIGHT_ENV,
@@ -473,6 +474,7 @@ class BackendServices:
     # PHX-146 (ADR-326): the PHX-115 /api/ps probe, shared with readiness.
     vram_probe: Callable[[], Awaitable[VramReport]] = _no_vram
     ollama_compute: OllamaComputeMonitor = field(default_factory=OllamaComputeMonitor)
+    stop_work: Callable[[], Awaitable[None]] | None = None  # "Phoenix, stop"
 
 
 @dataclass(frozen=True)
@@ -1017,6 +1019,15 @@ async def open_services(
             data_dir=settings.data_dir,
         )
         database_probe = DatabaseProbe(engine, heads)
+
+        async def stop_work() -> None:
+            """ "Phoenix, stop": browser steps and music, site builds, missions."""
+            browser_window.halt()
+            building = default_sites()
+            if building is not None:
+                building.cancel()
+            await missions.cancel_active()
+
         voice = VoiceService(
             missions,
             observer,
@@ -1037,6 +1048,7 @@ async def open_services(
             config=VoicePipelineConfig(
                 require_name=True, wake_with_request_seconds=1.3
             ),
+            stop_work=stop_work,
             # PHX-135 (ADR-245/246): the route's workspace rule, for voice too.
             may_approve=lambda record: _approvable(record, workspace),
         )
@@ -1068,6 +1080,7 @@ async def open_services(
             observability=observer,
             control_steps=control,
             vram_probe=vram,
+            stop_work=stop_work,
         )
         refresher: asyncio.Task[None] | None = None
         warmer: asyncio.Task[bool] | None = None

@@ -198,7 +198,7 @@ def wake_phrase_score(text: str) -> float:
 
 _MISHEARD: Final = _PHOENIX_FORMS | {
     "finix", "finnix", "fenex", "phenics", "phoenics", "phoneix", "phonix", "felix",
-    "venix", "phoenicks",
+    "venix", "phoenicks", "finics", "phonics",
 }  # fmt: skip
 
 
@@ -211,7 +211,10 @@ def drop_misheard_name(text: str) -> str:
 
 
 _STOP_FORMS: Final = frozenset({"stop", "stops", "stopped", "halt", "cancel", "enough"})
-_STOP_EXTRAS: Final = frozenset({"it", "that", "now", "please", "hey", "ok", "okay"})
+_STOP_EXTRAS: Final = frozenset(
+    {"it", "that", "now", "please", "hey", "ok", "okay"}
+    | {"all", "everything", "work", "working"}
+)
 
 
 def stop_phrase_score(text: str) -> float:
@@ -222,6 +225,8 @@ def stop_phrase_score(text: str) -> float:
     real request, so it does not match.
     """
     words = _WORD.findall(text.lower())
+    if words[-3:] == ["all", "the", "work"] or words[-2:] == ["the", "work"]:
+        words.remove("the")
     if not words or len(words) > 4:
         return 0.0
     stop = max(_similar(w, _STOP_FORMS, "stop") for w in words)
@@ -230,7 +235,7 @@ def stop_phrase_score(text: str) -> float:
     for word in words:
         if _similar(word, _STOP_FORMS, "stop") >= 0.75:
             continue
-        if _similar(word, _PHOENIX_FORMS, "phoenix") >= 0.75:
+        if word in _MISHEARD or _similar(word, _PHOENIX_FORMS, "phoenix") >= 0.75:
             continue
         if word not in _STOP_EXTRAS and word not in _FILLERS:
             return 0.0

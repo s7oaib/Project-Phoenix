@@ -388,6 +388,7 @@ class MissionVoiceResponder(VoiceResponder):
         site_wait_seconds: float = SITE_WAIT_SECONDS,
         timer: TurnTimer | None = None,
         require_name: bool = False,
+        stop_work: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         super().__init__("voice_mission_responder")
         self._missions = missions
@@ -405,6 +406,7 @@ class MissionVoiceResponder(VoiceResponder):
         self._site_wait = site_wait_seconds
         self._timer = timer or TurnTimer()
         self._require_name = require_name
+        self._stop_work = stop_work
         self.only_called = False  # the last turn was a bare "Phoenix"
         self.conversation_id: str | None = None
         self.mission_id: str | None = None
@@ -524,10 +526,17 @@ class MissionVoiceResponder(VoiceResponder):
         return spoken
 
     async def stopped(self, turn_id: str) -> None:
-        """After "Stop, Phoenix": say "Yes boss, tell me" and listen."""
+        """After "Stop, Phoenix": end all work, say "Yes boss, tell me", listen."""
+        await self._stop_everything()
         if self._ready is not None:
             with contextlib.suppress(Exception):
                 await self._ready(turn_id)
+
+    async def _stop_everything(self) -> None:
+        self._approval = None  # its question is no longer being asked
+        if self._stop_work is not None:
+            with contextlib.suppress(Exception):
+                await self._stop_work()
 
     async def respond(self, request: VoiceResponseRequest) -> VoiceResponseDraft:
         return await self._respond(request, None)
@@ -546,10 +555,12 @@ class MissionVoiceResponder(VoiceResponder):
         text = strip_wake_phrase(accepted.transcript_text).strip()
         if self._require_name and text == accepted.transcript_text.strip():
             text = drop_misheard_name(text)
-        self.only_called = (
-            not text or stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD
-        )
-        if (
+        stop = stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD
+        self.only_called = not text or stop
+        if stop:  # "Phoenix, stop": end all work, then just listen
+            await self._stop_everything()
+            spoken = READY_LINE
+        elif (
             self._require_name
             and self.awaiting_approval is not None
             and text == accepted.transcript_text.strip()  # no "Phoenix"
@@ -558,8 +569,6 @@ class MissionVoiceResponder(VoiceResponder):
             spoken = "Please say granted or denied."  # it runs nothing
         elif not text:
             spoken = READY_LINE  # a bare "Phoenix": always answer, audibly
-        elif stop_phrase_score(text) >= WAKE_DETECTION_THRESHOLD:
-            spoken = READY_LINE  # "Stop, Phoenix": nothing to run, just listen
         else:
             turn_id = accepted.turn_id
             ack = None
@@ -789,7 +798,9 @@ class VoiceService:
         site_command: SiteCommand | None = None,
         site_status: SiteStatusReader | None = None,
         cache_dir: Path | None = None,
+        stop_work: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self._stop_work = stop_work
         self._missions = missions
         self._partials = partial_answers
         self._may_approve = may_approve  # PHX-135: None = voice never decides
@@ -925,6 +936,7 @@ class VoiceService:
                 site_status=self._site_status,
                 timer=timer,
                 require_name=self._config is not None and self._config.require_name,
+                stop_work=self._stop_work,
             )
             self._responder = responder
             pipeline = VoicePipeline(

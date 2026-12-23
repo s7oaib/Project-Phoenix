@@ -1,11 +1,14 @@
 """The wake listener opens PHOENIX; the app then starts awake (no second "Phoenix")."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
-from phoenix.api.voice import health_probes
+from phoenix.api.voice import MissionVoiceResponder, _SpokenApproval, health_probes
+from phoenix.voice.conversation import VoiceResponseRequest
 from phoenix.voice.engines.pipeline import VoicePipelineState
+from phoenix.voice.persona import READY_LINE
 from phoenix.voice.startup import (
     STARTUP_ACKNOWLEDGEMENT,
     STARTUP_HEALTHY_RESPONSE,
@@ -83,3 +86,27 @@ def test_without_the_signal_it_still_waits_for_the_wake_word(
 
     asyncio.run(scenario())
     assert rig.pipeline.turn_count == 0
+
+
+def test_a_spoken_stop_ends_all_work_even_with_a_permission_question() -> None:
+    stopped: list[bool] = []
+
+    async def stop_work() -> None:
+        stopped.append(True)
+
+    responder = MissionVoiceResponder(
+        SimpleNamespace(),  # type: ignore[arg-type]
+        require_name=True,
+        stop_work=stop_work,
+    )
+    responder._approval = _SpokenApproval("r1", "m1")
+
+    async def scenario() -> None:
+        reply = await responder.respond(
+            VoiceResponseRequest(session_id="s1", turn_id="t1", transcript_text="Stop.")
+        )
+        assert reply.response_text == READY_LINE
+        await responder.stopped("t2")  # heard while it was thinking
+
+    asyncio.run(scenario())
+    assert stopped == [True, True] and responder.awaiting_approval is None

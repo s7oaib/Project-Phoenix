@@ -168,6 +168,7 @@ class _Current:
     runtime: PhoenixRuntime  # the runtime this mission started on (PHX-104)
     preflight: Preflight | None = None
     cancel: _Reason | None = None
+    quick: "asyncio.Future[Settlement] | None" = None
 
 
 _INTERNAL_ERROR = Settlement(status=MissionStatus.FAILED, failure_code=INTERNAL_ERROR)
@@ -472,9 +473,15 @@ class MissionService:
                         conversation,
                     )
                 ) is not None:
-                    outcome = await self._run_quick(
-                        mission_id, command, found.grants, conversation
+                    current.quick = asyncio.ensure_future(
+                        self._run_quick(mission_id, command, found.grants, conversation)
                     )
+                    try:
+                        outcome = await current.quick
+                    except asyncio.CancelledError:
+                        if current.cancel in (None, "shutdown"):
+                            raise  # the service itself is stopping
+                        outcome = self._cancelled(current, None)
                 elif named.question is not None:
                     asked = QuickAnswerRecord(kind=QuickKind.WHICH_FILE)
                     outcome = Settlement(
@@ -744,11 +751,22 @@ class MissionService:
             return await self._cancel_current(current, "user")
         return CancelOutcome.NOT_CANCELLABLE  # settled, or already finishing
 
+    async def cancel_active(self) -> int:
+        """ "Phoenix, stop": cancel every queued mission and the running one."""
+        count = 0
+        for record in await self._io(self._store.list_missions, None):
+            if record.status in (MissionStatus.QUEUED, MissionStatus.RUNNING):
+                outcome = await self.cancel(record.mission_id)
+                count += outcome is not CancelOutcome.NOT_CANCELLABLE
+        return count
+
     async def _cancel_current(
         self, current: _Current, reason: _Reason
     ) -> CancelOutcome:
         if current.cancel is None or reason == "deleted":
             current.cancel = reason
+        if current.quick is not None:
+            current.quick.cancel()  # a quick command is not a runtime mission
         await current.runtime.cancel(current.mission_id)  # NOT_FOUND before run()
         return CancelOutcome.CANCELLING
 

@@ -86,6 +86,18 @@ class SitesService:
     def busy(self) -> bool:
         return self._active is not None and not self._active.done()
 
+    def cancel(self) -> bool:
+        """Stop the build or edit in progress; the last saved page stays."""
+        if self._active is None or self._active.done():
+            return False
+        self._active.cancel()
+        for job in self._jobs.values():
+            if job.status == "building":
+                job.status, job.phase, job.error = "failed", "ready", "Stopped."
+                for agent in job.agents:
+                    agent["state"] = "done"
+        return True
+
     def _start(self, slug: str, work: Callable[[Job], Any]) -> dict[str, Any]:
         if self.busy:
             raise SiteBusy("Still working on the last request.")

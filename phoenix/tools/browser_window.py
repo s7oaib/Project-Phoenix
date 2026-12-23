@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import random
 import re
+import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -190,6 +191,9 @@ class BrowserWindowTool:
         self._context: Any = None
         self._active: Any = None
         self._media: Any = None
+        self._halt = threading.Event()  # the newest run's; set by halt()
+        self._running = self._halt  # worker thread: the run in progress
+        self._started_video = False
 
     @property
     def window_open(self) -> bool:
@@ -213,7 +217,16 @@ class BrowserWindowTool:
         decision = self._engine.evaluate(request, grants=grants)
         if decision.status != PermissionStatus.ALLOWED:
             return BrowserWindowResult(decision, ToolResultStatus.DENIED, False)
-        return self._worker.submit(self._run, tuple(steps), decision).result()
+        self._halt = halt = threading.Event()  # an older, halted run stays halted
+        return self._worker.submit(self._run, tuple(steps), decision, halt).result()
+
+    def halt(self) -> None:
+        """ "Phoenix, stop": skip the steps left and pause the music. Does not wait."""
+        halt = self._halt
+        halt.set()
+        if self._context is not None:
+            with contextlib.suppress(RuntimeError):  # already shut down
+                self._worker.submit(self._quiet, halt)
 
     def close(self) -> None:
         """Backend shutdown: close PHOENIX's window and its driver."""
@@ -225,11 +238,17 @@ class BrowserWindowTool:
     # Everything below runs on the worker thread.
 
     def _run(
-        self, steps: tuple[BrowserStep, ...], decision: PermissionDecision
+        self,
+        steps: tuple[BrowserStep, ...],
+        decision: PermissionDecision,
+        halt: threading.Event,
     ) -> BrowserWindowResult:
+        self._running, self._started_video = halt, False
         replies: list[str] = []
         video: str | None = None
         for index, step in enumerate(steps):
+            if halt.is_set():
+                break
             try:
                 self._forget_if_closed()
                 reply, opened = self._step(step)
@@ -243,7 +262,7 @@ class BrowserWindowTool:
             replies.append(reply)
             video = opened or video
             if index + 1 < len(steps):
-                self._sleep(
+                self._hold(
                     PLAY_HOLD_SECONDS
                     if step.op == BrowserOp.PLAY
                     else STEP_HOLD_SECONDS
@@ -251,6 +270,24 @@ class BrowserWindowTool:
         return BrowserWindowResult(
             decision, ToolResultStatus.SUCCESS, True, " ".join(replies), video
         )
+
+    def _hold(self, seconds: float) -> None:
+        for _ in range(int(seconds / 0.2)):
+            if self._running.is_set():
+                return
+            self._sleep(0.2)
+
+    def _quiet(self, halt: threading.Event) -> None:
+        """Pause what plays. A video halted while loading starts a little later,
+        so it is watched for a few seconds, unless a new command has come."""
+        for _ in range(20 if self._started_video else 1):
+            with contextlib.suppress(Exception):  # closed, or still loading
+                self._forget_if_closed()
+                if self._pause() == "Stopped the music.":
+                    return
+            if self._halt is not halt:
+                return
+            self._sleep(0.3)
 
     def _step(self, step: BrowserStep) -> tuple[str, str | None]:
         op, query = step.op, step.query or ""
@@ -283,10 +320,13 @@ class BrowserWindowTool:
             self._go(results, youtube)
             return f"Opened YouTube search for {query}.", None
         videos = self._results(self._go(results, youtube))
+        if self._running.is_set():
+            return "Stopped.", None
         if not videos:
             return f"Opened YouTube search for {query}.", None
         video = random.choice(videos) if step.pick_random else videos[0]
         url = _YOUTUBE_WATCH + video
+        self._started_video = True
         page = self._go(url, youtube)
         self._media = page
         if self._wait_playing(page):
@@ -311,7 +351,7 @@ class BrowserWindowTool:
     def _results(self, page: Any) -> list[str]:
         """The video ids the results page shows, once it shows any."""
         deadline = time.monotonic() + RESULTS_WAIT_SECONDS
-        while time.monotonic() < deadline:
+        while time.monotonic() < deadline and not self._running.is_set():
             with contextlib.suppress(Exception):  # the page is still loading
                 found = page.evaluate(_RESULTS)
                 videos = [v for v in found if _VIDEO_ID.fullmatch(str(v))]
@@ -324,7 +364,7 @@ class BrowserWindowTool:
         """True once the video's clock moves; starts it if the page did not."""
         first = -1.0
         deadline = time.monotonic() + PLAY_WAIT_SECONDS
-        while time.monotonic() < deadline:
+        while time.monotonic() < deadline and not self._running.is_set():
             try:
                 now = float(page.evaluate(_TIME))
                 if now < 0:
