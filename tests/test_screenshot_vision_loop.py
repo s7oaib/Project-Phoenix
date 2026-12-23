@@ -1863,6 +1863,8 @@ def test_no_action_persistence_or_dependency_change() -> None:
             ":(exclude)apps/desktop/src-tauri/src/proxy.rs",
             ":(exclude)apps/desktop/src/Hud.tsx",
             ":(exclude)apps/desktop/src/adapters/sites.ts",
+            # PHX-157 (ADR-336) adds the preview copy of the site stylesheet.
+            ":(exclude)apps/desktop/src/adapters/siteCss.ts",
             ":(exclude)apps/desktop/src/hud",
             ":(exclude)phoenix/agents/capability_steps.py",
             ":(exclude)phoenix/agents/control_steps.py",

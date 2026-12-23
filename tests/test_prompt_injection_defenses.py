@@ -2098,7 +2098,6 @@ PHX_EXPO_INTEGRATION_PATHS = (
     "phoenix/voice/engines/pipeline.py",
     "phoenix/voice/engines/whisper.py",
     "apps/desktop/src/Hud.tsx",
-    "apps/desktop/src/adapters/sites.ts",
     "phoenix/api/voice.py",
 )
 # Website designer (ADR-300 to ADR-304) registers the sites and command routers
@@ -2113,7 +2112,6 @@ PHX_141_FORMAT_COMMIT = "40dd772ec6932425ba706d06b6b6f020950720a9"
 PHX_141_FORMAT_PATHS = (
     "phoenix/api/routes/permissions.py",
     "phoenix/sites/service.py",
-    "phoenix/sites/command.py",
     "phoenix/sites/review.py",
 )
 # PHX-141 fix commit: server.py builds screen vision fail-soft (a model URL the
@@ -2127,7 +2125,6 @@ PHX_141_FIX_PATHS = (  # server.py moved to the PHX-146 pin
     "phoenix/api/routes/sites.py",
     "phoenix/security/permissions.py",
     "phoenix/security/trust.py",
-    "phoenix/sites/editor.py",
     "phoenix/sites/spec.py",
 )
 # PHX-144 (ADR-324) gives each JSON-parsed model call temperature 0, and the
@@ -2206,13 +2203,24 @@ PHX_155_PATHS = (
     "phoenix/agents/control_prompts.py",
     "phoenix/agents/control_steps.py",
 )
+# PHX-157 (ADR-336) adds the site looks: apps/desktop/src/adapters/sites.ts left
+# PHX-EXPO-INTEGRATION; sites/command.py left PHX-141-FORMAT; sites/editor.py left
+# PHX-141-FIX; sites/generator.py left PHX-142.
+PHX_157_COMMIT = "74e54ba4995620d0e0b5e5ae9c9325c6134e91bb"
+PHX_157_PATHS = (
+    "apps/desktop/src/adapters/sites.ts",
+    "phoenix/sites/command.py",
+    "phoenix/sites/editor.py",
+    "phoenix/sites/generator.py",
+    "phoenix/sites/render.py",
+)
 # PHX-142 (ADR-323) moved the site designer's bracket repair out of
 # sites/generator.py into the new phoenix/core/json_repair.py and made
 # responders.py use it as a fallback when a mission plan fails strict parsing.
 # responders.py left the PHX-125b pin; sites/generator.py had no pin. Both are
 # pinned at the PHX-142 commit.
 PHX_142_COMMIT = "c5cfe2491c520ff8da2a5668195c5dcb461c4d6b"
-PHX_142_PATHS = ("phoenix/sites/generator.py",)  # responders.py: PHX-144 pin
+PHX_142_PATHS: tuple[str, ...] = ()  # responders.py: PHX-144 pin
 # PHX-146 (ADR-326) reports a CPU-only model runtime in readiness and the HUD:
 # server.py left the PHX-141 fix pin, core.ts the PHX-131/132 merge pin,
 # ConnectedApp.tsx the PHX-131 pin and connected.css the PHX-122 pin. All four
@@ -2304,6 +2312,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
         and path not in PHX_151_PATHS
         and path not in PHX_152_PATHS
         and path not in PHX_153_PATHS
+        and path not in PHX_157_PATHS
         and path not in PHX_154_PATHS
         and path not in PHX_155_PATHS
         and path not in PHX_142_PATHS
@@ -2377,6 +2386,7 @@ def test_protected_existing_sources_dependencies_schema_and_event_vocabulary() -
     baselines += [(PHX_153_COMMIT, path) for path in PHX_153_PATHS]
     baselines += [(PHX_154_COMMIT, path) for path in PHX_154_PATHS]
     baselines += [(PHX_155_COMMIT, path) for path in PHX_155_PATHS]
+    baselines += [(PHX_157_COMMIT, path) for path in PHX_157_PATHS]
     baselines += [(PHX_142_COMMIT, path) for path in PHX_142_PATHS]
     baselines += [(PHX_146_COMMIT, path) for path in PHX_146_PATHS]
     baselines += [(PHX_147_COMMIT, path) for path in PHX_147_PATHS]
